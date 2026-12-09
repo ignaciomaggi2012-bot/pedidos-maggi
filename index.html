@@ -622,7 +622,7 @@ $('dsSend').addEventListener('click',()=>{if($('dsSend').getAttribute('aria-disa
   if(dsModo==='cargar'){const o=formOrder();const m=/\(N\.º (\w+)\)$/.exec(o.cli);
     registrar({origen:'equipo',por:u.nom,cli:o.cli.replace(/\s*\(N\.º \w+\)$/,''),cod:m?m[1]:'',cuit:o.cuit,tel:o.tel,ret:o.ret,dir:o.dir,fecha:o.fecha,
       obs:[o.obs,$('dsObs').value.trim()].filter(Boolean).join(' · '),chofer:d.n||'',items:itemsDe(fc.c)})}
-  else if(dsFromId&&API){api('marcar',{t:u.tk,id:dsFromId,campo:'chofer',v:d.n||''}).catch(()=>{});dsFromId=''}
+  else if(dsFromId&&API){accion('marcar',{id:dsFromId,campo:'chofer',v:d.n||''});dsFromId=''}
   setTimeout(()=>{toast('Pedido enviado al chofer');$('dsTxt').value='';$('dsObs').value='';if(dsModo==='cargar')clearFc();buildDesp()},600)});
 $('dsModo').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setDsModo(b.dataset.m)});
 $('fcEnt').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setFcEnt(b.dataset.m==='retiro')});
@@ -644,9 +644,13 @@ async function cargarLista(){
   if(!API){$('lsNote').textContent='El registro de pedidos todavía no está conectado a la planilla.';$('lsList').innerHTML='';return}
   if(!u||!u.tk){$('lsNote').textContent='Cerrá sesión y volvé a ingresar para ver los pedidos.';return}
   $('lsNote').textContent='Cargando pedidos…';
-  try{LS=(await api('lista',{t:u.tk,max:300})).pedidos;$('lsNote').textContent='';renderLista();
+  await enviarAcc();
+  try{LS=(await api('lista',{t:u.tk,max:300})).pedidos;aplicarPend();store.set('lsCache',{t:Date.now(),L:LS});$('lsNote').textContent='';renderLista();
     const mx=Math.max(0,...LS.map(p=>+p.id||0));store.set('visto',mx);ponerContador(0)}
-  catch(e){$('lsNote').textContent='No se pudieron traer los pedidos. Revisá la conexión y tocá Actualizar.'}
+  catch(e){const c=store.get('lsCache',null);
+    if(c){LS=c.L;aplicarPend();renderLista();$('lsNote').textContent='Sin señal: mostrando los pedidos guardados ('+new Date(c.t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'). Podés entregar y firmar igual: se sube solo cuando vuelva la señal.'}
+    else $('lsNote').textContent='No se pudieron traer los pedidos. Revisá la conexión y tocá Actualizar.'}
+  pendNote()
 }
 // contador de pedidos nuevos (como los mensajes sin leer)
 function ponerContador(n){
@@ -669,6 +673,42 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)chequearNu
 setTimeout(chequearNuevos,2500);
 function badgeBtn(){$('lsBadgeBox').hidden=!('Notification' in window&&navigator.setAppBadge&&Notification.permission==='default')}
 $('lsBadge').addEventListener('click',async()=>{try{await Notification.requestPermission()}catch(e){}badgeBtn();toast('Listo: el ícono va a mostrar los pedidos nuevos')});
+// ---- cola de cambios sin señal (firma, entregado, Mernet)
+function ahoraTxt(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`}
+function aplicar(p,x){
+  if(!p)return;
+  if(x.a==='marcar'&&x.b.campo==='mernet')p.mernet=x.b.v?'Sí':'No';
+  if(x.a==='marcar'&&x.b.campo==='chofer'){p.chofer=x.b.v;if(p.estado!=='Entregado')p.estado='En reparto'}
+  if(x.a==='entrega'){p.estado='Entregado';p.entregado=x.b.cuando;p.recibio=x.b.recibio}
+}
+function aplicarPend(){store.get('acc',[]).forEach(x=>{aplicar(LS.find(p=>p.id===String(x.b.id)),x);const p=LS.find(p=>p.id===String(x.b.id));if(p)p._pend=true})}
+function accion(a,b){
+  const q=store.get('acc',[]);const x={a,b,k:Date.now()+'-'+Math.random().toString(36).slice(2,7)};
+  q.push(x);
+  try{store.set('acc',q)}catch(e){}
+  if(store.get('acc',[]).length!==q.length){toast('El celular no tiene espacio para guardar el cambio');return false}
+  const p=LS.find(p=>p.id===String(b.id));aplicar(p,x);if(p)p._pend=true;
+  store.set('lsCache',{t:(store.get('lsCache',{})||{}).t||Date.now(),L:LS});
+  renderLista();pendNote();enviarAcc();return true;
+}
+let accOn=false;
+async function enviarAcc(){
+  const u=store.get('sess',null);if(accOn||!API||!u||!u.tk)return;accOn=true;
+  try{let q=store.get('acc',[]);
+    while(q.length){const x=q[0];
+      try{await api(x.a,{...x.b,t:u.tk})}
+      catch(e){if(/sin permiso|no existe|campo|acción/.test(e.message)){}else throw e}
+      q.shift();store.set('acc',q);const p=LS.find(p=>p.id===String(x.b.id));if(p&&!q.some(y=>y.b.id===x.b.id))delete p._pend}
+  }catch(e){}finally{accOn=false;pendNote();if($('v-lista').classList.contains('on'))renderLista()}
+}
+function pendNote(){
+  const n=store.get('acc',[]).length+store.get('cola',[]).length;
+  let e=$('pendBar');if(!e){e=document.createElement('p');e.id='pendBar';e.className='note';e.style.cssText='background:#fff0eb;color:#b8330f;border:1px solid #f7b9a6;border-radius:10px;padding:8px 12px;font-weight:600';$('lsNote').before(e)}
+  e.hidden=!n;e.textContent=n?`${n} cambio${n>1?'s':''} guardado${n>1?'s':''} en este celular, pendiente${n>1?'s':''} de subir. Se suben solos cuando haya señal.`:'';
+}
+window.addEventListener('online',()=>{enviarAcc().then(()=>{if($('v-lista').classList.contains('on'))cargarLista()})});
+setInterval(()=>{if(store.get('acc',[]).length||store.get('cola',[]).length){enviarAcc();enviarCola()}},45000);
+setTimeout(()=>{enviarAcc();pendNote()},2000);
 function renderLista(){badgeBtn();
   const q=norm($('lsQ').value.trim()),u=store.get('sess',{})||{},chofer=u.rol==='chofer';
   const L=LS.filter(p=>(lsF==='todos'||(lsF==='abiertos'?p.estado!=='Entregado':p.mernet!=='Sí'))&&(!q||norm([p.id,p.cli,p.cod,p.art,p.dir].join(' ')).includes(q)));
@@ -676,7 +716,7 @@ function renderLista(){badgeBtn();
     <div class="meta"><b>Cargó: ${p.origen==='Cliente'?'el cliente desde la app':esc(p.por||'—')}</b></div>
     <div class="meta">${esc(p.f)} · ${esc(p.ent)}${p.dir?': '+esc(p.dir):''}${p.fecha?' · Para: '+esc(p.fecha):''}${p.tel?' · Tel. '+esc(p.tel):''}</div>
     <div class="art">${esc(p.art)}</div>${p.obs?`<div class="meta">Obs.: ${esc(p.obs)}</div>`:''}
-    <div class="tags"><span class="tag ${p.estado==='Entregado'?'ok':'wait'}">${esc(p.estado)}${p.chofer?' · '+esc(p.chofer):''}</span>
+    <div class="tags">${p._pend?'<span class="tag wait">Pendiente de subir</span>':''}<span class="tag ${p.estado==='Entregado'?'ok':'wait'}">${esc(p.estado)}${p.chofer?' · '+esc(p.chofer):''}</span>
       <span class="tag ${p.mernet==='Sí'?'ok':'wait'}">${p.mernet==='Sí'?'Cargado en Mernet':'Falta cargar en Mernet'}</span>
       ${p.entregado?`<span class="tag">Entregado ${esc(p.entregado)}${p.recibio?' · recibió '+esc(p.recibio):''}</span>`:''}
       ${/^https:\/\//.test(p.firma)?`<a class="tag" href="${esc(p.firma)}" target="_blank" rel="noopener">Ver firma</a>`:''}</div>
@@ -691,8 +731,8 @@ $('lsQ').addEventListener('input',renderLista);$('lsR').addEventListener('click'
 document.querySelectorAll('.sub').forEach(x=>x.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setSub(b.dataset.s)}));
 $('lsList').addEventListener('click',async e=>{
   const u=store.get('sess',{})||{},m=e.target.closest('[data-mer]'),c=e.target.closest('[data-chof]'),f=e.target.closest('[data-firma]');
-  if(m){const p=LS.find(x=>x.id===m.dataset.mer),v=p.mernet!=='Sí';m.disabled=true;
-    try{await api('marcar',{t:u.tk,id:p.id,campo:'mernet',v});p.mernet=v?'Sí':'No';renderLista();toast(v?'Marcado como cargado en Mernet':'Desmarcado')}catch(err){m.disabled=false;toast('No se pudo guardar')}}
+  if(m){const p=LS.find(x=>x.id===m.dataset.mer),v=p.mernet!=='Sí';
+    if(accion('marcar',{id:p.id,campo:'mernet',v}))toast(v?'Marcado como cargado en Mernet':'Desmarcado')}
   if(c){const p=LS.find(x=>x.id===c.dataset.chof);
     const t=[`*Cliente:* ${p.cli}${p.cod?` (N.º ${p.cod})`:''}`,`*Tel:* ${p.tel}`,p.ent==='Envío'?`*Entrega en:* ${p.dir}`:'*Retira en el local*',p.fecha?`*Fecha:* ${p.fecha}`:'','',...p.art.split('\n').map(x=>'• '+x),p.obs?`\n*Obs.:* ${p.obs}`:''].filter((x,i)=>x!==''||i===4).join('\n');
     $('dsTxt').value=t;setSub('desp');setDsModo('pegar');dsFromId=p.id;toast('Pedido N.º '+p.id+' listo para mandar')}
@@ -712,11 +752,10 @@ $('sgClr').addEventListener('click',sgReset);$('sgX').addEventListener('click',(
 $('sgOk').addEventListener('click',async()=>{
   if(!sgHas){toast('Falta la firma del cliente');return}
   if(!$('sgNom').value.trim()){$('sgNom').focus();toast('Escribí quién recibió');return}
-  const u=store.get('sess',{})||{},b=$('sgOk');b.disabled=true;b.textContent='Guardando…';
-  try{await api('entrega',{t:u.tk,id:sgId,recibio:$('sgNom').value.trim(),firma:cv.toDataURL('image/png')});
-    $('sgDlg').classList.remove('on');toast('Entrega registrada con firma');cargarLista()}
-  catch(e){toast('No se pudo guardar. Revisá la conexión e intentá de nuevo.')}
-  b.disabled=false;b.textContent='Confirmar entrega';
+  const r=cv.getBoundingClientRect(),sm=document.createElement('canvas');sm.width=Math.round(r.width);sm.height=Math.round(r.height);
+  sm.getContext('2d').drawImage(cv,0,0,sm.width,sm.height);
+  if(accion('entrega',{id:sgId,recibio:$('sgNom').value.trim(),cuando:ahoraTxt(),firma:sm.toDataURL('image/png')})){
+    $('sgDlg').classList.remove('on');toast(navigator.onLine?'Entrega registrada con firma':'Entrega guardada: se sube sola cuando haya señal')}
 });
 function openDesp(){if(!isStaff()){$('lgMsg').textContent='Despacho es solo para el equipo: ingresá con tu usuario interno.';$('login').classList.add('on');return}
   document.body.classList.add('desp');loadDir();$('login').classList.remove('on');

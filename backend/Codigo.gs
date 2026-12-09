@@ -1,18 +1,19 @@
 /**
  * Pedidos Maggi – registro de pedidos en Google Sheets.
- * Pegar en Extensiones > Apps Script de la planilla, guardar y
+ * Proyecto de Apps Script conectado a la planilla (HOJA_ID). Guardar y
  * ejecutar una vez "configurar" (crea las hojas y pide permisos).
  * Después: Implementar > Nueva implementación > App web,
  * Ejecutar como: Yo · Quién tiene acceso: Cualquier usuario.
  */
 const TOKEN = 'PEGAR_TOKEN_AQUI';           // clave interna del equipo
+const HOJA_ID = '1P9BxmQIy6e_Xb_6IAQIv86BBTEJTwAse8QtdfKzi74M';  // planilla Pedidos Maggi
 const AVISO = 'maggi_ferreteria@hotmail.com';   // recibe un mail por cada pedido
 const ZONA = 'America/Argentina/Buenos_Aires';
 const COLS = ['N.º','Fecha','Origen','Cargado por','Cliente','Cuenta','CUIT','Teléfono','Entrega','Dirección',
   'Fecha pedida','Artículos','Observaciones','Chofer','Estado','Cargado en Mernet','Entregado','Recibió','Firma'];
 
 function configurar(){
-  const ss = SpreadsheetApp.getActive();
+  const ss = SpreadsheetApp.openById(HOJA_ID);
   let h = ss.getSheetByName('Pedidos') || ss.insertSheet('Pedidos');
   if (h.getLastRow() === 0){ h.appendRow(COLS); h.setFrozenRows(1); h.getRange(1,1,1,COLS.length).setFontWeight('bold').setBackground('#f74521').setFontColor('#ffffff'); }
   let it = ss.getSheetByName('Artículos') || ss.insertSheet('Artículos');
@@ -45,7 +46,7 @@ function doPost(e){
 function nuevo_(p){
   const items = (Array.isArray(p.items)?p.items:[]).slice(0,80).filter(i=>i && i.c && +i.q>0);
   if (!items.length) return {ok:false, error:'sin artículos'};
-  const ss = SpreadsheetApp.getActive(), h = ss.getSheetByName('Pedidos');
+  const ss = SpreadsheetApp.openById(HOJA_ID), h = ss.getSheetByName('Pedidos');
   const id = Math.max(1000, ...h.getRange(2,1,Math.max(h.getLastRow()-1,1),1).getValues().map(x=>+x[0]||0)) + 1;
   const f = ahora_();
   const art = items.map(i=>`${String(i.q).replace('.',',')} ${txt_(i.u,20)} – ${txt_(i.d,120)} [${txt_(i.c,20)}]`).join('\n');
@@ -65,7 +66,7 @@ function nuevo_(p){
 }
 
 function lista_(r){
-  const h = SpreadsheetApp.getActive().getSheetByName('Pedidos'), n = h.getLastRow()-1;
+  const h = SpreadsheetApp.openById(HOJA_ID).getSheetByName('Pedidos'), n = h.getLastRow()-1;
   if (n < 1) return {ok:true, pedidos:[]};
   const desde = Math.max(2, h.getLastRow() - Math.min(+r.max||300, 1000) + 1);
   const v = h.getRange(desde,1,h.getLastRow()-desde+1,COLS.length).getDisplayValues();
@@ -73,7 +74,7 @@ function lista_(r){
     fecha:x[10],art:x[11],obs:x[12],chofer:x[13],estado:x[14],mernet:x[15],entregado:x[16],recibio:x[17],firma:x[18]}))};
 }
 function fila_(id){
-  const h = SpreadsheetApp.getActive().getSheetByName('Pedidos');
+  const h = SpreadsheetApp.openById(HOJA_ID).getSheetByName('Pedidos');
   const ids = h.getRange(2,1,Math.max(h.getLastRow()-1,1),1).getValues();
   for (let i=ids.length-1;i>=0;i--) if (String(ids[i][0])===String(id)) return [h, i+2];
   return [h, 0];
@@ -95,6 +96,6 @@ function entrega_(r){
     link = carpeta_().createFile(blob).getUrl();
   }
   h.getRange(row,15).setValue('Entregado');
-  h.getRange(row,17,1,3).setValues([[ahora_(), txt_(r.recibio,80), link]]);
+  h.getRange(row,17,1,3).setValues([[/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(String(r.cuando||''))? String(r.cuando) : ahora_(), txt_(r.recibio,80), link]]);
   return {ok:true, firma:link};
 }
