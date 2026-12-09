@@ -10,7 +10,7 @@ const HOJA_ID = '1P9BxmQIy6e_Xb_6IAQIv86BBTEJTwAse8QtdfKzi74M';  // planilla Ped
 const AVISO = 'maggi_ferreteria@hotmail.com';   // recibe un mail por cada pedido
 const ZONA = 'America/Argentina/Buenos_Aires';
 const COLS = ['N.º','Fecha','Origen','Cargado por','Cliente','Cuenta','CUIT','Teléfono','Entrega','Dirección',
-  'Fecha pedida','Artículos','Observaciones','Chofer','Estado','Cargado en Mernet','Entregado','Recibió','Firma'];
+  'Fecha pedida','Artículos','Observaciones','Chofer','Estado','Cargado en Mernet','Entregado','Recibió','Remito firmado'];
 
 function configurar(){
   const ss = SpreadsheetApp.openById(HOJA_ID);
@@ -21,7 +21,7 @@ function configurar(){
   carpeta_();
 }
 function carpeta_(){
-  const n='Firmas Pedidos Maggi', f=DriveApp.getFoldersByName(n);
+  const n='Remitos firmados Pedidos Maggi', f=DriveApp.getFoldersByName(n);
   return f.hasNext()? f.next() : DriveApp.createFolder(n);
 }
 function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -89,13 +89,39 @@ function marcar_(r){
 }
 function entrega_(r){
   const [h,row] = fila_(r.id); if(!row) return {ok:false, error:'no existe'};
+  const cuando = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(String(r.cuando||''))? String(r.cuando) : ahora_();
+  const recibio = txt_(r.recibio,80);
   let link='';
   const m = /^data:image\/png;base64,(.+)$/.exec(String(r.firma||''));
   if (m){
-    const blob = Utilities.newBlob(Utilities.base64Decode(m[1]), 'image/png', 'Pedido '+r.id+' - firma.png');
-    link = carpeta_().createFile(blob).getUrl();
+    const firma = Utilities.newBlob(Utilities.base64Decode(m[1]), 'image/png', 'firma.png');
+    const x = h.getRange(row,1,1,COLS.length).getDisplayValues()[0];
+    link = remito_(x, firma, cuando, recibio);
   }
   h.getRange(row,15).setValue('Entregado');
-  h.getRange(row,17,1,3).setValues([[/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(String(r.cuando||''))? String(r.cuando) : ahora_(), txt_(r.recibio,80), link]]);
+  h.getRange(row,17,1,3).setValues([[cuando, recibio, link]]);
   return {ok:true, firma:link};
+}
+// Arma el remito en PDF con los datos del pedido y la firma del cliente.
+function remito_(x, firma, cuando, recibio){
+  const doc = DocumentApp.create('Remito pedido '+x[0]), b = doc.getBody();
+  b.setMarginTop(36).setMarginBottom(36).setMarginLeft(48).setMarginRight(48);
+  b.appendParagraph('FERRETERÍA Y CORRALÓN MAGGI').setHeading(DocumentApp.ParagraphHeading.HEADING1);
+  b.appendParagraph('Av. R. Dunckler 405, Vedia · Tel. 236-4649090');
+  b.appendParagraph('REMITO DE ENTREGA · Pedido N.º '+x[0]).setHeading(DocumentApp.ParagraphHeading.HEADING2);
+  const filas = [['Fecha del pedido', x[1]], ['Cliente', x[4]+(x[5]?' (cuenta '+x[5]+')':'')], ['CUIT', x[6]], ['Teléfono', x[7]],
+    ['Entrega', x[8]+(x[9]?': '+x[9]:'')], ['Chofer', x[13]], ['Cargó el pedido', x[2]==='Cliente'?'El cliente desde la app':x[3]]].filter(f=>f[1]);
+  b.appendTable(filas);
+  b.appendParagraph('Artículos entregados').setHeading(DocumentApp.ParagraphHeading.HEADING3);
+  String(x[11]).split('\n').forEach(l=>b.appendListItem(l));
+  if (x[12]) b.appendParagraph('Observaciones: '+x[12]);
+  b.appendParagraph('Recibí conforme').setHeading(DocumentApp.ParagraphHeading.HEADING3);
+  const img = b.appendParagraph('').appendInlineImage(firma), w = img.getWidth(), k = Math.min(1, 300/w);
+  img.setWidth(Math.round(w*k)).setHeight(Math.round(img.getHeight()*k));
+  b.appendParagraph('Recibió: '+recibio+' · Fecha y hora de entrega: '+cuando);
+  doc.saveAndClose();
+  const f = DriveApp.getFileById(doc.getId());
+  const pdf = carpeta_().createFile(f.getAs('application/pdf').setName('Remito pedido '+x[0]+' - '+String(x[4]).slice(0,40)+'.pdf'));
+  f.setTrashed(true);
+  return pdf.getUrl();
 }

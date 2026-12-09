@@ -719,7 +719,7 @@ function renderLista(){badgeBtn();
     <div class="tags">${p._pend?'<span class="tag wait">Pendiente de subir</span>':''}<span class="tag ${p.estado==='Entregado'?'ok':'wait'}">${esc(p.estado)}${p.chofer?' · '+esc(p.chofer):''}</span>
       <span class="tag ${p.mernet==='Sí'?'ok':'wait'}">${p.mernet==='Sí'?'Cargado en Mernet':'Falta cargar en Mernet'}</span>
       ${p.entregado?`<span class="tag">Entregado ${esc(p.entregado)}${p.recibio?' · recibió '+esc(p.recibio):''}</span>`:''}
-      ${/^https:\/\//.test(p.firma)?`<a class="tag" href="${esc(p.firma)}" target="_blank" rel="noopener">Ver firma</a>`:''}</div>
+      ${/^https:\/\//.test(p.firma)?`<a class="tag" href="${esc(p.firma)}" target="_blank" rel="noopener">Ver remito firmado</a>`:''}</div>
     <div class="actions">${chofer?'':`<button class="btn ghost" type="button" data-mer="${esc(p.id)}">${p.mernet==='Sí'?'Desmarcar Mernet':'Marcar cargado en Mernet'}</button>`}
       ${p.estado!=='Entregado'&&!chofer?`<button class="btn ghost" type="button" data-chof="${esc(p.id)}">Mandar al chofer</button>`:''}
       ${p.estado!=='Entregado'?`<button class="btn" type="button" data-firma="${esc(p.id)}">Entregar y firmar</button>`:''}</div></article>`).join('')
