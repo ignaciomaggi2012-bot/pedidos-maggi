@@ -336,7 +336,7 @@ let sample = true;
 
 const $ = id => document.getElementById(id);
 // Dirección del registro de pedidos (planilla de Google). Vacía = solo WhatsApp.
-const API = '';
+const API = 'https://script.google.com/macros/s/AKfycbzgH2GYryA6wv4YYp1ZcOI-nWKWlPD9Q8io9ogAgO6DlvxkQA_X0zHvqReYRm2mJ9Dbkg/exec';
 const esc = s => String(s??'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const store = {get(k,d){try{const v=localStorage.getItem('mg_'+k);return v?JSON.parse(v):d}catch(e){return d}},
