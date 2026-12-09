@@ -673,7 +673,8 @@ function renderLista(){badgeBtn();
   const q=norm($('lsQ').value.trim()),u=store.get('sess',{})||{},chofer=u.rol==='chofer';
   const L=LS.filter(p=>(lsF==='todos'||(lsF==='abiertos'?p.estado!=='Entregado':p.mernet!=='Sí'))&&(!q||norm([p.id,p.cli,p.cod,p.art,p.dir].join(' ')).includes(q)));
   $('lsList').innerHTML=L.length?L.map(p=>`<article class="pc"><h4>N.º ${esc(p.id)} · ${esc(p.cli||'Sin nombre')}${p.cod?` <span class="note">(cta. ${esc(p.cod)})</span>`:''}</h4>
-    <div class="meta">${esc(p.f)} · ${esc(p.origen)}${p.por&&p.por!==p.cli?' ('+esc(p.por)+')':''} · ${esc(p.ent)}${p.dir?': '+esc(p.dir):''}${p.fecha?' · Para: '+esc(p.fecha):''}${p.tel?' · Tel. '+esc(p.tel):''}</div>
+    <div class="meta"><b>Cargó: ${p.origen==='Cliente'?'el cliente desde la app':esc(p.por||'—')}</b></div>
+    <div class="meta">${esc(p.f)} · ${esc(p.ent)}${p.dir?': '+esc(p.dir):''}${p.fecha?' · Para: '+esc(p.fecha):''}${p.tel?' · Tel. '+esc(p.tel):''}</div>
     <div class="art">${esc(p.art)}</div>${p.obs?`<div class="meta">Obs.: ${esc(p.obs)}</div>`:''}
     <div class="tags"><span class="tag ${p.estado==='Entregado'?'ok':'wait'}">${esc(p.estado)}${p.chofer?' · '+esc(p.chofer):''}</span>
       <span class="tag ${p.mernet==='Sí'?'ok':'wait'}">${p.mernet==='Sí'?'Cargado en Mernet':'Falta cargar en Mernet'}</span>
