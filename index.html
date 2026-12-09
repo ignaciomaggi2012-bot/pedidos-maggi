@@ -201,7 +201,7 @@ input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
   </section>
 
   <section class="view" id="v-desp">
-    <div class="sub" id="subD"><button type="button" data-s="desp" aria-pressed="true">Cargar y enviar</button><button type="button" data-s="lista" aria-pressed="false">Pedidos</button></div>
+    <div class="sub" id="subD"><button type="button" data-s="desp" aria-pressed="true">Cargar y enviar</button><button type="button" data-s="lista" aria-pressed="false">Pedidos<span class="badge nb"></span></button></div>
     <h2>Despacho · enviar pedido al chofer</h2>
     <p class="note" style="margin-top:0">Uso interno. Cargá un pedido (mostrador, teléfono) o pegá uno que llegó por WhatsApp, elegí el chofer y enviáselo.</p>
     <div class="card">
@@ -247,7 +247,7 @@ input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
   </section>
 
   <section class="view" id="v-lista">
-    <div class="sub" id="subL"><button type="button" data-s="desp" aria-pressed="false">Cargar y enviar</button><button type="button" data-s="lista" aria-pressed="true">Pedidos</button></div>
+    <div class="sub" id="subL"><button type="button" data-s="desp" aria-pressed="false">Cargar y enviar</button><button type="button" data-s="lista" aria-pressed="true">Pedidos<span class="badge nb"></span></button></div>
     <h2>Pedidos registrados</h2>
     <div class="chips" id="lsF">
       <button class="chip" data-f="abiertos" aria-pressed="true">Sin entregar</button>
@@ -256,12 +256,13 @@ input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
     </div>
     <div class="search"><input id="lsQ" type="search" placeholder="Buscar cliente, N.º de pedido o artículo…" autocomplete="off"><button class="btn ghost" id="lsR" type="button">Actualizar</button></div>
     <p class="note" id="lsNote"></p>
+    <p id="lsBadgeBox" hidden><button class="btn ghost" id="lsBadge" type="button" style="width:100%">Mostrar en el ícono de la app los pedidos nuevos</button></p>
     <div id="lsList"></div>
   </section>
 
   <section class="view" id="v-dat">
     <h2>Mis datos</h2>
-    <div class="acct"><div><b id="acNom"></b><span class="note" id="acCod"></span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="admDesp" type="button" hidden>Despacho</button><button class="btn ghost" id="logout" type="button">Cerrar sesión</button></div></div>
+    <div class="acct"><div><b id="acNom"></b><span class="note" id="acCod"></span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="admDesp" type="button" hidden>Despacho<span class="badge nb"></span></button><button class="btn ghost" id="logout" type="button">Cerrar sesión</button></div></div>
     <p class="note" style="margin-top:0">Si cambió algún dato de tu cuenta, avisanos por WhatsApp. Teléfono y dirección los podés ajustar acá.</p>
     <div class="field"><label for="nom">Nombre o razón social <span class="req">*</span></label><input id="nom" autocomplete="name" readonly><div class="err">Completá tu nombre</div></div>
     <div class="grid2">
@@ -512,7 +513,7 @@ $('lgForm').addEventListener('submit',async e=>{
   }catch(err){$('lgMsg').textContent='No se pudo verificar. Revisá tu conexión.'}
   $('lgBtn').textContent='Ingresar';$('lgBtn').disabled=false;
 });
-$('logout').addEventListener('click',()=>{DIR=null;$('hdrOut').hidden=true;$('fcBusNote').textContent='';store.set('sess',null);store.set('local',{});cart={};store.set('cart',cart);
+$('logout').addEventListener('click',()=>{DIR=null;ponerContador(0);store.set('visto',null);$('hdrOut').hidden=true;$('fcBusNote').textContent='';store.set('sess',null);store.set('local',{});cart={};store.set('cart',cart);
   FIELDS.forEach(f=>$(f).value='');$('dirEnt').value='';renderProd();renderCart();show('cat');$('login').classList.add('on')});
 ['tel','dir'].forEach(f=>$(f).addEventListener('input',()=>{const l=store.get('local',{});l[f]=$(f).value;store.set('local',l)}));
 
@@ -643,10 +644,32 @@ async function cargarLista(){
   if(!API){$('lsNote').textContent='El registro de pedidos todavía no está conectado a la planilla.';$('lsList').innerHTML='';return}
   if(!u||!u.tk){$('lsNote').textContent='Cerrá sesión y volvé a ingresar para ver los pedidos.';return}
   $('lsNote').textContent='Cargando pedidos…';
-  try{LS=(await api('lista',{t:u.tk,max:300})).pedidos;$('lsNote').textContent='';renderLista()}
+  try{LS=(await api('lista',{t:u.tk,max:300})).pedidos;$('lsNote').textContent='';renderLista();
+    const mx=Math.max(0,...LS.map(p=>+p.id||0));store.set('visto',mx);ponerContador(0)}
   catch(e){$('lsNote').textContent='No se pudieron traer los pedidos. Revisá la conexión y tocá Actualizar.'}
 }
-function renderLista(){
+// contador de pedidos nuevos (como los mensajes sin leer)
+function ponerContador(n){
+  document.querySelectorAll('.nb').forEach(b=>b.textContent=n||'');
+  try{if(n&&navigator.setAppBadge)navigator.setAppBadge(n);else if(navigator.clearAppBadge)navigator.clearAppBadge()}catch(e){}
+  document.title=(n?'('+n+') ':'')+'Pedidos Maggi';
+}
+let chequeando=false;
+async function chequearNuevos(){
+  const u=store.get('sess',null);if(!API||!u||!u.tk||chequeando)return;
+  if($('v-lista').classList.contains('on')&&!document.hidden)return;
+  chequeando=true;
+  try{const L=(await api('lista',{t:u.tk,max:60})).pedidos,v=store.get('visto',null);
+    if(v===null){store.set('visto',Math.max(0,...L.map(p=>+p.id||0)));ponerContador(0)}
+    else ponerContador(L.filter(p=>(+p.id||0)>v&&p.estado!=='Entregado').length)}
+  catch(e){}finally{chequeando=false}
+}
+setInterval(chequearNuevos,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)chequearNuevos()});
+setTimeout(chequearNuevos,2500);
+function badgeBtn(){$('lsBadgeBox').hidden=!('Notification' in window&&navigator.setAppBadge&&Notification.permission==='default')}
+$('lsBadge').addEventListener('click',async()=>{try{await Notification.requestPermission()}catch(e){}badgeBtn();toast('Listo: el ícono va a mostrar los pedidos nuevos')});
+function renderLista(){badgeBtn();
   const q=norm($('lsQ').value.trim()),u=store.get('sess',{})||{},chofer=u.rol==='chofer';
   const L=LS.filter(p=>(lsF==='todos'||(lsF==='abiertos'?p.estado!=='Entregado':p.mernet!=='Sí'))&&(!q||norm([p.id,p.cli,p.cod,p.art,p.dir].join(' ')).includes(q)));
   $('lsList').innerHTML=L.length?L.map(p=>`<article class="pc"><h4>N.º ${esc(p.id)} · ${esc(p.cli||'Sin nombre')}${p.cod?` <span class="note">(cta. ${esc(p.cod)})</span>`:''}</h4>
