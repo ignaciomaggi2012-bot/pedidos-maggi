@@ -39,6 +39,7 @@ function doPost(e){
     if (r.a === 'lista') return out_(lista_(r));
     if (r.a === 'marcar') return out_(marcar_(r));
     if (r.a === 'entrega') return out_(entrega_(r));
+    if (r.a === 'compartir') return out_(compartir_(r));
     return out_({ok:false, error:'acción'});
   } finally { lock.releaseLock(); }
 }
@@ -124,4 +125,13 @@ function remito_(x, firma, cuando, recibio){
   const pdf = carpeta_().createFile(f.getAs('application/pdf').setName('Remito pedido '+x[0]+' - '+String(x[4]).slice(0,40)+'.pdf'));
   f.setTrashed(true);
   return pdf.getUrl();
+}
+// Deja el remito firmado visible para quien tenga el link, para mandarlo al cliente.
+function compartir_(r){
+  const [h,row] = fila_(r.id); if(!row) return {ok:false, error:'no existe'};
+  const url = String(h.getRange(row,19).getValue()), m = /\/d\/([\w-]+)/.exec(url);
+  if (!m) return {ok:false, error:'sin remito'};
+  const f = DriveApp.getFileById(m[1]);
+  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return {ok:true, url:f.getUrl()};
 }

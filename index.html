@@ -299,8 +299,8 @@ input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
 </div>
 <div class="dlg" id="sgDlg" role="dialog" aria-modal="true" aria-labelledby="sgT">
   <div class="sheet">
-    <h2 id="sgT">Firma de recepción</h2>
-    <p class="note" id="sgInfo" style="margin-top:0"></p>
+    <h2 id="sgT">Remito de entrega</h2>
+    <div class="card" id="sgInfo" style="margin-bottom:12px"></div>
     <div class="field"><label for="sgNom">Recibió (nombre y apellido)</label><input id="sgNom" autocomplete="off"></div>
     <canvas id="sig" aria-label="Firmá con el dedo dentro del recuadro"></canvas>
     <p class="note">Firmá con el dedo dentro del recuadro.</p>
@@ -694,12 +694,13 @@ function accion(a,b){
 let accOn=false;
 async function enviarAcc(){
   const u=store.get('sess',null);if(accOn||!API||!u||!u.tk)return;accOn=true;
+  let sent=0;
   try{let q=store.get('acc',[]);
-    while(q.length){const x=q[0];
+    while(q.length){const x=q[0];sent++;
       try{await api(x.a,{...x.b,t:u.tk})}
       catch(e){if(/sin permiso|no existe|campo|acción/.test(e.message)){}else throw e}
       q.shift();store.set('acc',q);const p=LS.find(p=>p.id===String(x.b.id));if(p&&!q.some(y=>y.b.id===x.b.id))delete p._pend}
-  }catch(e){}finally{accOn=false;pendNote();if($('v-lista').classList.contains('on'))renderLista()}
+  }catch(e){}finally{accOn=false;pendNote();if($('v-lista').classList.contains('on')){renderLista();if(sent&&!store.get('acc',[]).length)setTimeout(cargarLista,300)}}
 }
 function pendNote(){
   const n=store.get('acc',[]).length+store.get('cola',[]).length;
@@ -722,7 +723,8 @@ function renderLista(){badgeBtn();
       ${/^https:\/\//.test(p.firma)?`<a class="tag" href="${esc(p.firma)}" target="_blank" rel="noopener">Ver remito firmado</a>`:''}</div>
     <div class="actions">${chofer?'':`<button class="btn ghost" type="button" data-mer="${esc(p.id)}">${p.mernet==='Sí'?'Desmarcar Mernet':'Marcar cargado en Mernet'}</button>`}
       ${p.estado!=='Entregado'&&!chofer?`<button class="btn ghost" type="button" data-chof="${esc(p.id)}">Mandar al chofer</button>`:''}
-      ${p.estado!=='Entregado'?`<button class="btn" type="button" data-firma="${esc(p.id)}">Entregar y firmar</button>`:''}</div></article>`).join('')
+      ${p.estado!=='Entregado'?`<button class="btn" type="button" data-firma="${esc(p.id)}">Entregar y firmar</button>`:''}
+      ${/^https:\/\//.test(p.firma)&&!chofer?`<button class="btn wa" type="button" data-comp="${esc(p.id)}">Compartir remito al cliente</button>`:''}</div></article>`).join('')
     :`<div class="empty">${LS.length?'No hay pedidos con ese filtro.':'Todavía no hay pedidos registrados.'}</div>`;
 }
 $('lsF').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;lsF=b.dataset.f;
@@ -737,13 +739,25 @@ $('lsList').addEventListener('click',async e=>{
     const t=[`*Cliente:* ${p.cli}${p.cod?` (N.º ${p.cod})`:''}`,`*Tel:* ${p.tel}`,p.ent==='Envío'?`*Entrega en:* ${p.dir}`:'*Retira en el local*',p.fecha?`*Fecha:* ${p.fecha}`:'','',...p.art.split('\n').map(x=>'• '+x),p.obs?`\n*Obs.:* ${p.obs}`:''].filter((x,i)=>x!==''||i===4).join('\n');
     $('dsTxt').value=t;setSub('desp');setDsModo('pegar');dsFromId=p.id;toast('Pedido N.º '+p.id+' listo para mandar')}
   if(f)abrirFirma(f.dataset.firma);
+  const sh=e.target.closest('[data-comp]'),wl=e.target.closest('a[data-wa]');
+  if(sh){const p=LS.find(x=>x.id===sh.dataset.comp);sh.disabled=true;sh.textContent='Preparando…';
+    try{const j=await api('compartir',{t:u.tk,id:p.id});
+      const tel=String(p.tel||'').replace(/\D/g,''),txt=`Hola ${p.cli}, te enviamos el remito firmado del pedido N.º ${p.id} de Ferretería y Corralón Maggi: ${j.url}`;
+      const a=document.createElement('a');a.className='btn wa';a.target='_blank';a.rel='noopener';a.dataset.wa='1';
+      a.href=tel.length>=8?`https://wa.me/${waNum(tel)}?text=${encodeURIComponent(txt)}`:`https://wa.me/?text=${encodeURIComponent(txt)}`;
+      a.textContent=tel.length>=8?'Enviar remito por WhatsApp al cliente':'Elegir contacto y enviar remito por WhatsApp';sh.replaceWith(a)}
+    catch(err){sh.disabled=false;sh.textContent='Compartir remito al cliente';toast('Necesitás señal para compartir el remito')}}
 });
 // firma
 let sgId='',sgDraw=false,sgHas=false;
 const cv=$('sig'),cx=cv.getContext('2d');
 function sgReset(){const r=cv.getBoundingClientRect(),k=window.devicePixelRatio||1;cv.width=r.width*k;cv.height=r.height*k;cx.setTransform(k,0,0,k,0,0);
   cx.fillStyle='#fff';cx.fillRect(0,0,r.width,r.height);cx.lineWidth=2.4;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#111';sgHas=false}
-function abrirFirma(id){const p=LS.find(x=>x.id===id);sgId=id;$('sgInfo').textContent=`Pedido N.º ${p.id} · ${p.cli}`;$('sgNom').value='';$('sgDlg').classList.add('on');requestAnimationFrame(sgReset)}
+function abrirFirma(id){const p=LS.find(x=>x.id===id);sgId=id;
+  $('sgInfo').innerHTML=`<div class="desc">Ferretería y Corralón Maggi · Pedido N.º ${esc(p.id)}</div>
+    <dl class="kv" style="margin-top:6px"><dt>Cliente</dt><dd>${esc(p.cli)}${p.cod?' (cta. '+esc(p.cod)+')':''}</dd>${p.cuit?`<dt>CUIT</dt><dd>${esc(p.cuit)}</dd>`:''}
+    <dt>Entrega</dt><dd>${esc(p.ent)}${p.dir?': '+esc(p.dir):''}</dd><dt>Artículos</dt><dd style="white-space:pre-line">${esc(p.art)}</dd>${p.obs?`<dt>Obs.</dt><dd>${esc(p.obs)}</dd>`:''}</dl>
+    <p class="note" style="margin-bottom:0">Al firmar, el cliente confirma que recibió estos artículos.</p>`;$('sgNom').value='';$('sgDlg').classList.add('on');requestAnimationFrame(sgReset)}
 const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
 cv.addEventListener('pointerdown',e=>{sgDraw=true;cv.setPointerCapture(e.pointerId);const [x,y]=pt(e);cx.beginPath();cx.moveTo(x,y)});
 cv.addEventListener('pointermove',e=>{if(!sgDraw)return;const [x,y]=pt(e);cx.lineTo(x,y);cx.stroke();sgHas=true});
