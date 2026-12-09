@@ -10,7 +10,7 @@
 {"codigo": "1002", "descripcion": "LADRILLO HUECO 18X18X33 (90U)", "rubro": "Ladrillos", "unidad": "unidad", "foto": "fotos/LAD18.jpg", "pallet": 90},
 {"codigo": "8050", "descripcion": "LADRILLO PORTANTE 12 (PALLET 120U)", "rubro": "Ladrillos", "unidad": "unidad", "pallet": 120},
 {"codigo": "8064", "descripcion": "LADRILLO PORTANTE 18 (PALLET 90 U)", "rubro": "Ladrillos", "unidad": "unidad", "pallet": 90},
-{"codigo": "LADCO", "descripcion": "Ladrillo común", "rubro": "Ladrillos", "unidad": "unidad", "foto": "fotos/LADCO.jpg"},
+{"codigo": "8052", "descripcion": "LADRILLO COMUN (1000)", "rubro": "Ladrillos", "unidad": "unidad", "foto": "fotos/LADCO.jpg"},
 {"codigo": "2900", "descripcion": "HIERRO LISO ADN 4.2 X 12 MT", "rubro": "Hierros y mallas", "unidad": "barra"},
 {"codigo": "29927", "descripcion": "HIERRO LISO ADN 6MM X 12 MT", "rubro": "Hierros y mallas", "unidad": "barra"},
 {"codigo": "29928", "descripcion": "HIERRO LISO ADN 8MM X 12 MT", "rubro": "Hierros y mallas", "unidad": "barra"},
