@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d1f22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pedidos Maggi">
+<title>Pedidos Maggi</title>
+<meta name="claude:search" content="App de pedidos de una ferretería y corralón de materiales: los clientes eligen artículos del catálogo y envían el pedido por WhatsApp. El equipo interno carga pedidos o pega los recibidos y arma la hoja de reparto para el chofer. Estilo cartel de obra en naranja y carbón.">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: práctico, de mostrador; claro y rápido para pedir desde el celular.
+   IDEA: el talonario de pedidos del corralón — renglones, cantidades, firma de entrega.
+   PICTURE: la lista de artículos con stepper es la protagonista; cabecera tipo cartel de obra.
+   COLOUR and TYPE: naranja Maggi #f74521, carbón #1d1f22, blanco; Barlow Condensed + Barlow.
+   LAYOUT: barra superior, pestañas Catálogo / Pedido / Mis datos, botón fijo de enviar. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f3ef,#141517);--card:light-dark(#ffffff,#1f2124);--ink:light-dark(#1d1f22,#f1f0ec);
+--mut:light-dark(#62656b,#a3a6ab);--line:light-dark(#e2e0d9,#2e3135);--y:#f74521;--yd:#d93a17;--char:#1d1f22;--ok:#1f8a4c;--bad:#c0392b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+header{background:var(--char);color:#fff;position:sticky;top:0;z-index:5}
+.top{display:flex;align-items:center;gap:12px;padding:12px max(4vw,14px);max-width:900px;margin:auto}
+.logo{height:52px;width:auto;flex:none;display:block}
+.hout{margin-left:auto;flex:none;background:transparent;border:1.5px solid #4a4d52;color:#fff;border-radius:10px;min-height:44px;padding:4px 12px;font:700 15px/1.05 "Barlow Condensed"}
+.hout:hover{border-color:var(--y)}
+.brand h1{margin:0;font-size:22px;line-height:1.05;font-weight:800}
+.brand p{margin:0;font-size:13px;color:#c9c9c4}
+.stripe{height:6px;background:repeating-linear-gradient(-45deg,var(--y) 0 14px,var(--char) 14px 28px)}
+nav{display:flex;max-width:900px;margin:auto;padding:0 max(4vw,14px)}
+nav button{flex:1;background:none;border:0;color:#d8d8d3;padding:12px 6px;min-height:48px;font:700 18px/1 "Barlow Condensed";border-bottom:4px solid transparent;position:relative}
+nav button[aria-selected=true]{color:#fff;border-color:var(--y)}
+.badge{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:var(--y);color:#fff;font:700 14px/1 Barlow}
+.badge:empty{display:none}
+main{max-width:900px;margin:auto;padding:16px max(4vw,14px)}
+.view{display:none}.view.on{display:block}
+.search{display:flex;gap:8px;margin-bottom:12px}
+input,select,textarea{width:100%;min-height:48px;padding:10px 12px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+textarea{min-height:84px;resize:vertical}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px;scrollbar-width:none}
+.chip{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:22px;padding:8px 14px;min-height:40px;font-weight:600;font-size:15px}
+.chip[aria-pressed=true]{background:var(--char);color:#fff;border-color:var(--char)}
+:root[data-theme=dark] .chip[aria-pressed=true]{background:var(--y);color:#fff;border-color:var(--y)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .chip[aria-pressed=true]{background:var(--y);color:#fff;border-color:var(--y)}}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.thumb{width:56px;height:56px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font:800 24px/1 "Barlow Condensed";color:var(--y)}
+button.thumb{padding:0;cursor:zoom-in}
+button.thumb img{width:100%;height:100%;object-fit:contain;border-radius:9px}
+.zoom{position:fixed;inset:0;z-index:15;background:rgba(0,0,0,.8);display:none;place-items:center;padding:24px}
+.zoom.on{display:grid}.zoom img{max-width:min(92vw,520px);max-height:80vh;background:#fff;border-radius:14px;padding:12px}
+.row.has{background:light-dark(#fff0eb,#2e1d17)}
+.desc{font-weight:600;line-height:1.3}
+.meta{font-size:13px;color:var(--mut);margin-top:2px}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font:700 22px/1 Barlow}
+.step .add{width:auto;padding:0 14px;background:var(--y);border-color:var(--y);color:#fff;font:700 16px/1 Barlow}
+.step input{width:62px;min-height:44px;text-align:center;padding:4px;font-weight:700}
+.empty{padding:28px 16px;text-align:center;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);margin:10px 2px}
+h2{font-size:26px;margin:4px 0 10px;line-height:1.05}
+h3{font-size:19px;margin:22px 0 8px}
+.field{margin-bottom:12px}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+.req{color:var(--bad)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+@media(max-width:560px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.seg button{min-height:52px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-weight:600}
+.seg button[aria-pressed=true]{border-color:var(--y);background:light-dark(#ffe4db,#3a2219);box-shadow:inset 0 0 0 1.5px var(--y)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px max(4vw,14px) calc(12px + env(safe-area-inset-bottom));z-index:6}
+.bar .in{max-width:900px;margin:auto;display:flex;gap:10px;align-items:center}
+.bar .sum{flex:1;font-size:15px;color:var(--mut);line-height:1.25}
+.bar .sum b{display:block;color:var(--ink);font:700 20px/1.1 "Barlow Condensed"}
+.btn{min-height:52px;padding:0 20px;border-radius:12px;border:0;background:var(--y);color:#fff;font:700 19px/1 "Barlow Condensed";white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn.wa{background:#1f8a4c;color:#fff}
+.btn[aria-disabled=true]{opacity:.45;pointer-events:none}
+.err{color:var(--bad);font-size:14px;margin-top:4px;display:none}
+.invalid+.err{display:block}
+.invalid{border-color:var(--bad)}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%) translateY(20px);background:var(--char);color:#fff;padding:12px 18px;border-radius:10px;opacity:0;transition:.25s;z-index:9;font-weight:600;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.dlg.on{display:flex}
+.sheet{background:var(--card);width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:20px max(4vw,16px) calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+.sheet pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font:14px/1.45 ui-monospace,monospace;max-height:40vh;overflow:auto}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.actions .btn{flex:1 1 160px;white-space:normal;text-align:center;line-height:1.1;padding:8px 16px}
+.hist{font-size:15px}
+body.desp header nav,body.desp .bar{display:none}body.desp{padding-bottom:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.drv{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.drv .chip{display:inline-flex;align-items:center;gap:8px}
+.drv .x{border:0;background:none;color:var(--mut);font-size:18px;padding:0 2px;min-height:0}
+.inl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px}
+@media(max-width:560px){.inl{grid-template-columns:minmax(0,1fr)}}
+.kv{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 10px;font-size:15px;margin:0}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.link{background:none;border:0;color:#c9c9c4;text-decoration:underline;font-size:14px;min-height:44px}
+#login{position:fixed;inset:0;z-index:20;background:var(--char);color:#fff;display:none;overflow:auto}
+#login.on{display:block}
+.lg{max-width:420px;margin:auto;padding:40px 22px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;min-height:100%;justify-content:center}
+.lg img{width:min(220px,60vw);margin:0 auto 8px;display:block}
+.lg h2{font-size:30px;margin:0;text-align:center}
+.lg p{margin:0;color:#c9c9c4;text-align:center;font-size:15px}
+.lg label{color:#e9e9e4}
+.lg input{background:#2a2c30;border-color:#3a3d42;color:#fff;font-size:20px;letter-spacing:.06em}
+.lg .btn{width:100%}
+.lg .msg{color:#ff8a70;text-align:center;min-height:22px;font-size:15px}
+.lg a{color:#fff}
+.acct{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.acct b{font:700 20px/1.1 "Barlow Condensed";display:block}
+input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
+.hist .row{grid-template-columns:minmax(0,1fr) auto}
+.empty{grid-column:1/-1}
+.sub{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+.sub button{min-height:48px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font:700 18px/1 "Barlow Condensed"}
+.sub button[aria-pressed=true]{background:var(--char);color:#fff;border-color:var(--char)}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.pc h4{margin:0;font:700 20px/1.15 "Barlow Condensed"}
+.pc .art{white-space:pre-line;font-size:15px;margin:8px 0;border-left:3px solid var(--y);padding-left:10px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{font:600 13px/1 Barlow;padding:6px 9px;border-radius:20px;background:var(--bg);border:1px solid var(--line)}
+.tag.ok{background:#1f8a4c;color:#fff;border-color:#1f8a4c}.tag.wait{background:#fff0eb;color:#b8330f;border-color:#f7b9a6}
+.pc .actions .btn{min-height:44px;font-size:17px}
+#sig{width:100%;height:220px;background:#fff;border:2px dashed var(--line);border-radius:12px;touch-action:none;display:block}
+.pal{margin-top:6px;border:1.5px solid var(--y);background:transparent;color:var(--y);border-radius:8px;padding:6px 10px;min-height:36px;font:700 14px/1 Barlow}
+</style>
+</head>
+<body>
+<section id="login" aria-labelledby="lgT">
+  <form class="lg" id="lgForm" novalidate>
+    <img src="logo.png" alt="Ferretería y Corralón Maggi">
+    <h2 id="lgT">Ingresá para hacer pedidos</h2>
+    <p>Usá el número de cliente y el PIN que te dimos en el local.</p>
+    <div><label for="lgUser">N.º de cliente</label><input id="lgUser" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required></div>
+    <div><label for="lgPin">PIN</label><input id="lgPin" type="password" inputmode="numeric" autocomplete="current-password" required></div>
+    <div class="msg" id="lgMsg" role="alert"></div>
+    <button class="btn" id="lgBtn" type="submit">Ingresar</button>
+    <p style="display:none"></p>
+    <p>¿No tenés usuario? Pedilo por <a href="https://wa.me/5492364649090?text=Hola%2C%20quiero%20un%20usuario%20para%20la%20app%20de%20pedidos" target="_blank" rel="noopener">WhatsApp al 236-4649090</a>.</p>
+    <p style="font-size:14px">¿Sos del equipo Maggi? Ingresá con tu usuario interno y PIN.</p>
+  </form>
+</section>
+<header>
+  <div class="top">
+    <img class="logo" src="logo.png" alt="Ferretería y Corralón Maggi">
+    <div class="brand"><h1>Ferretería y Corralón Maggi</h1><p>Pedidos · Av. R. Dunckler 405, Vedia</p></div>
+    <button class="hout" id="hdrOut" type="button" hidden>Cerrar<br>sesión</button>
+  </div>
+  <nav role="tablist">
+    <button role="tab" id="t-cat" aria-selected="true" data-v="cat">Catálogo</button>
+    <button role="tab" id="t-ped" aria-selected="false" data-v="ped">Pedido<span class="badge" id="badge"></span></button>
+    <button role="tab" id="t-dat" aria-selected="false" data-v="dat">Mis datos</button>
+  </nav>
+  <div class="stripe"></div>
+</header>
+
+<main>
+  <section class="view on" id="v-cat">
+    <div class="search"><input id="q" type="search" placeholder="Buscar artículo o código…" autocomplete="off" aria-label="Buscar artículo"></div>
+    <div class="chips" id="chips"></div>
+    <div class="list" id="prod"></div>
+    <p class="note" id="srcnote"></p>
+  </section>
+
+  <section class="view" id="v-ped">
+    <h2>Tu pedido</h2>
+    <div class="list" id="cart"></div>
+    <h3>Entrega</h3>
+    <div class="seg" id="modo">
+      <button type="button" data-m="envio" aria-pressed="true">Envío a obra / domicilio</button>
+      <button type="button" data-m="retiro" aria-pressed="false">Retiro en el local</button>
+    </div>
+    <div id="envioBox">
+      <div class="field"><label for="dirEnt">Dirección de entrega <span class="req">*</span></label>
+        <input id="dirEnt" autocomplete="street-address" placeholder="Calle, número, localidad"><div class="err">Indicá la dirección de entrega</div></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="fecha">Fecha deseada</label><input id="fecha" type="date"></div>
+      <div class="field"><label for="franja">Horario</label>
+        <select id="franja"><option value="">Indistinto</option><option>Mañana (8 a 12)</option><option>Tarde (14 a 18)</option></select></div>
+    </div>
+    <div class="field"><label for="obs">Observaciones</label><textarea id="obs" placeholder="Ej.: descargar en vereda, llamar antes de llegar, marca preferida…"></textarea></div>
+    <p class="note">Los precios y la confirmación final te los pasamos por WhatsApp.</p>
+    <h3>Pedidos enviados</h3>
+    <div class="list hist" id="hist"></div>
+  </section>
+
+  <section class="view" id="v-desp">
+    <div class="sub" id="subD"><button type="button" data-s="desp" aria-pressed="true">Cargar y enviar</button><button type="button" data-s="lista" aria-pressed="false">Pedidos</button></div>
+    <h2>Despacho · enviar pedido al chofer</h2>
+    <p class="note" style="margin-top:0">Uso interno. Cargá un pedido (mostrador, teléfono) o pegá uno que llegó por WhatsApp, elegí el chofer y enviáselo.</p>
+    <div class="card">
+      <h3 style="margin-top:0">Choferes</h3>
+      <div class="drv" id="drvList"></div>
+      <div class="inl"><input id="drvNom" placeholder="Nombre"><input id="drvTel" type="tel" inputmode="tel" placeholder="Celular, ej. 236 4123456"><button class="btn ghost" id="drvAdd" type="button">Agregar</button></div>
+    </div>
+    <div class="seg" id="dsModo">
+      <button type="button" data-m="cargar" aria-pressed="true">Cargar pedido nuevo</button>
+      <button type="button" data-m="pegar" aria-pressed="false">Pegar de WhatsApp</button>
+    </div>
+    <div id="dsCargar">
+      <div class="field"><label for="fcBus">Buscar cliente</label><input id="fcBus" type="search" autocomplete="off" placeholder="Nombre, N.º de cuenta, CUIT o teléfono…"></div>
+      <div class="list" id="fcBusRes" hidden></div>
+      <p class="note" id="fcBusNote" style="margin-top:6px"></p>
+      <div class="grid2">
+        <div class="field"><label for="fcCli">Cliente</label><input id="fcCli" placeholder="Nombre o razón social"></div>
+        <div class="field"><label for="fcTel">Teléfono</label><input id="fcTel" type="tel" inputmode="tel" placeholder="236 ..."></div>
+      </div>
+      <div class="seg" id="fcEnt">
+        <button type="button" data-m="envio" aria-pressed="true">Envío a obra / domicilio</button>
+        <button type="button" data-m="retiro" aria-pressed="false">Retira en el local</button>
+      </div>
+      <div class="field" id="fcDirBox"><label for="fcDir">Dirección de entrega</label><input id="fcDir" placeholder="Calle, número, localidad"></div>
+      <div class="grid2">
+        <div class="field"><label for="fcFecha">Fecha</label><input id="fcFecha" type="date"></div>
+        <div class="field"><label for="fcFranja">Horario</label>
+          <select id="fcFranja"><option value="">Indistinto</option><option>Mañana (8 a 12)</option><option>Tarde (14 a 18)</option></select></div>
+      </div>
+      <div class="field"><label for="fcQ">Agregar artículos</label><input id="fcQ" type="search" autocomplete="off" placeholder="Buscar artículo o código…"></div>
+      <div class="list" id="fcRes" hidden></div>
+      <h3>Artículos del pedido</h3>
+      <div class="list" id="fcItems"></div>
+      <div class="field" style="margin-top:12px"><label for="fcObs">Observaciones del cliente</label><input id="fcObs" placeholder="Ej.: descargar en vereda, llamar antes…"></div>
+    </div>
+    <div class="field" id="dsPegar" hidden><label for="dsTxt">Pedido recibido</label><textarea id="dsTxt" style="min-height:160px" placeholder="Pegá acá el mensaje del pedido…"></textarea></div>
+    <div class="card" id="dsPrev" hidden></div>
+    <div class="field"><label for="dsObs">Nota para el chofer</label><input id="dsObs" placeholder="Ej.: cobrar contra entrega, llevar con hidrogrúa…"></div>
+    <div class="actions"><a class="btn wa" id="dsSend" href="#" target="_blank" rel="noopener" aria-disabled="true">Enviar al chofer por WhatsApp</a><button class="btn ghost" id="dsCopy" type="button">Copiar hoja de reparto</button></div>
+    <p class="note" id="dsHint"></p>
+    <pre id="dsOut" hidden></pre>
+    <p><button class="link" id="dsExit" type="button" style="color:var(--mut)">Salir de despacho</button> <button class="link" id="dsLogout" type="button" style="color:var(--mut)">Cerrar sesión</button></p>
+  </section>
+
+  <section class="view" id="v-lista">
+    <div class="sub" id="subL"><button type="button" data-s="desp" aria-pressed="false">Cargar y enviar</button><button type="button" data-s="lista" aria-pressed="true">Pedidos</button></div>
+    <h2>Pedidos registrados</h2>
+    <div class="chips" id="lsF">
+      <button class="chip" data-f="abiertos" aria-pressed="true">Sin entregar</button>
+      <button class="chip" data-f="mernet" aria-pressed="false">Falta cargar en Mernet</button>
+      <button class="chip" data-f="todos" aria-pressed="false">Todos</button>
+    </div>
+    <div class="search"><input id="lsQ" type="search" placeholder="Buscar cliente, N.º de pedido o artículo…" autocomplete="off"><button class="btn ghost" id="lsR" type="button">Actualizar</button></div>
+    <p class="note" id="lsNote"></p>
+    <div id="lsList"></div>
+  </section>
+
+  <section class="view" id="v-dat">
+    <h2>Mis datos</h2>
+    <div class="acct"><div><b id="acNom"></b><span class="note" id="acCod"></span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="admDesp" type="button" hidden>Despacho</button><button class="btn ghost" id="logout" type="button">Cerrar sesión</button></div></div>
+    <p class="note" style="margin-top:0">Si cambió algún dato de tu cuenta, avisanos por WhatsApp. Teléfono y dirección los podés ajustar acá.</p>
+    <div class="field"><label for="nom">Nombre o razón social <span class="req">*</span></label><input id="nom" autocomplete="name" readonly><div class="err">Completá tu nombre</div></div>
+    <div class="grid2">
+      <div class="field"><label for="tel">Teléfono <span class="req">*</span></label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="2354 ..."><div class="err">Completá tu teléfono</div></div>
+      <div class="field"><label for="doc">CUIT / DNI</label><input id="doc" inputmode="numeric" readonly></div>
+    </div>
+    <div class="field"><label for="cod">N.º de cliente</label><input id="cod" readonly></div>
+    <div class="field"><label for="dir">Dirección habitual</label><input id="dir" autocomplete="street-address" placeholder="Se usa como dirección de entrega por defecto"></div>
+    <div class="grid2">
+      <div class="field"><label for="loc">Localidad</label><input id="loc" value="Vedia"></div>
+      <div class="field"><label for="cond">Condición IVA</label>
+        <select id="cond" disabled><option>Consumidor final</option><option>Responsable inscripto</option><option>Monotributo</option><option>Exento</option></select></div>
+    </div>
+  </section>
+</main>
+
+<div class="bar"><div class="in">
+  <div class="sum" id="sum"><b>Sin artículos</b>Agregá desde el catálogo</div>
+  <button class="btn" id="go" aria-disabled="true">Revisar y enviar</button>
+</div></div>
+
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="sheet">
+    <h2 id="dlgT">Enviar pedido</h2>
+    <p class="note" style="margin-top:0">Se abre WhatsApp con este mensaje listo. Solo tocá enviar.</p>
+    <pre id="msg"></pre>
+    <div class="actions">
+      <a class="btn wa" id="wa" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+      <button class="btn ghost" id="copy">Copiar texto</button>
+      <button class="btn ghost" id="close">Volver</button>
+    </div>
+    <p class="note">Si WhatsApp no abre, copiá el texto y mandalo al 236-4649090.</p>
+  </div>
+</div>
+<div class="dlg" id="sgDlg" role="dialog" aria-modal="true" aria-labelledby="sgT">
+  <div class="sheet">
+    <h2 id="sgT">Firma de recepción</h2>
+    <p class="note" id="sgInfo" style="margin-top:0"></p>
+    <div class="field"><label for="sgNom">Recibió (nombre y apellido)</label><input id="sgNom" autocomplete="off"></div>
+    <canvas id="sig" aria-label="Firmá con el dedo dentro del recuadro"></canvas>
+    <p class="note">Firmá con el dedo dentro del recuadro.</p>
+    <div class="actions"><button class="btn wa" id="sgOk" type="button">Confirmar entrega</button><button class="btn ghost" id="sgClr" type="button">Borrar firma</button><button class="btn ghost" id="sgX" type="button">Cancelar</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<div class="zoom" id="zoom" role="dialog" aria-label="Foto del artículo"><img id="zoomImg" alt=""></div>
+
+<script>
+{
+const WA = '5492364649090';
+// Artículos de ejemplo — se reemplazan por el export de Mernet (articulos.json)
+let ART = [
+ ['CEM01','Cemento portland x 50 kg','Cemento y cal','bolsa'],['CEM02','Cemento de albañilería x 40 kg','Cemento y cal','bolsa'],
+ ['CAL01','Cal hidráulica x 25 kg','Cemento y cal','bolsa'],['CAL02','Cal aérea hidratada x 25 kg','Cemento y cal','bolsa'],
+ ['PEG01','Pegamento cerámico x 30 kg','Cemento y cal','bolsa'],['ARI01','Arena gruesa','Áridos','m³'],['ARI02','Arena fina','Áridos','m³'],
+ ['ARI03','Piedra partida 6-20','Áridos','m³'],['ARI04','Granza','Áridos','m³'],['ARI05','Arena en bolsón','Áridos','bolsón'],
+ ['HIE06','Hierro aletado 6 mm x 12 m','Hierros','barra'],['HIE08','Hierro aletado 8 mm x 12 m','Hierros','barra'],
+ ['HIE10','Hierro aletado 10 mm x 12 m','Hierros','barra'],['HIE12','Hierro aletado 12 mm x 12 m','Hierros','barra'],
+ ['MAL01','Malla sima 15x15 4,2 mm','Hierros','unidad'],['ALA01','Alambre negro recocido','Hierros','kg'],
+ ['LAD01','Ladrillo común','Ladrillos y bloques','unidad'],['LAD02','Ladrillo hueco 12x18x33','Ladrillos y bloques','unidad'],
+ ['LAD03','Ladrillo hueco 18x18x33','Ladrillos y bloques','unidad'],['BLO01','Bloque de hormigón 20x20x40','Ladrillos y bloques','unidad'],
+ ['SAN01','Caño PVC 110 mm x 4 m','Sanitarios','unidad'],['SAN02','Codo PVC 110 mm a 90°','Sanitarios','unidad'],
+ ['SAN03','Caño termofusión 20 mm x 4 m','Sanitarios','unidad'],['SAN04','Tanque de agua 1000 L','Sanitarios','unidad'],
+ ['ELE01','Cable unipolar 2,5 mm (rollo 100 m)','Electricidad','rollo'],['ELE02','Caño corrugado 3/4"','Electricidad','rollo'],
+ ['ELE03','Caja rectangular de embutir','Electricidad','unidad'],['PIN01','Látex interior blanco 20 L','Pinturas','balde'],
+ ['PIN02','Membrana líquida 20 kg','Pinturas','balde'],['PIN03','Rodillo lana 22 cm','Pinturas','unidad'],
+ ['FER01','Clavos punta París 2" x kg','Ferretería','kg'],['FER02','Tornillo T2 8x1" (caja 100)','Ferretería','caja'],
+ ['FER03','Disco de corte 115 mm','Ferretería','unidad'],['FER04','Carretilla 90 L','Ferretería','unidad'],
+ ['FER05','Pala ancha','Ferretería','unidad'],['FER06','Nivel de aluminio 60 cm','Ferretería','unidad']
+].map(([c,d,r,u])=>({c,d,r,u}));
+let sample = true;
+
+const $ = id => document.getElementById(id);
+// Dirección del registro de pedidos (planilla de Google). Vacía = solo WhatsApp.
+const API = '';
+const esc = s => String(s??'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const store = {get(k,d){try{const v=localStorage.getItem('mg_'+k);return v?JSON.parse(v):d}catch(e){return d}},
+               set(k,v){try{localStorage.setItem('mg_'+k,JSON.stringify(v))}catch(e){}}};
+
+let cart = store.get('cart',{});      // {codigo: cantidad}
+let rubro = 'Todos';
+let modo = store.get('modo','envio');
+let hist = store.get('hist',[]);
+const FIELDS = ['nom','tel','doc','cod','dir','loc','cond'];
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200)}
+const byCode = c => ART.find(a=>a.c===c);
+const thumb = a => a.f? `<button class="thumb" type="button" data-img="${esc(a.f)}" data-alt="${esc(a.d)}" aria-label="Ver foto de ${esc(a.d)}"><img src="${esc(a.f)}" alt="" loading="lazy"></button>` : `<div class="thumb" aria-hidden="true">${esc((a.r||'·')[0])}</div>`;
+
+function renderChips(){
+  const rs=['Todos',...new Set(ART.map(a=>a.r))];
+  $('chips').innerHTML=rs.map(r=>`<button class="chip" data-r="${esc(r)}" aria-pressed="${r===rubro}">${esc(r)}</button>`).join('');
+}
+function stepper(a){
+  const q=cart[a.c]||0;
+  return q? `<div class="step"><button data-d="-1" data-c="${esc(a.c)}" aria-label="Quitar uno">−</button>
+    <input type="number" inputmode="decimal" min="0" step="any" value="${q}" data-c="${esc(a.c)}" aria-label="Cantidad de ${esc(a.d)}">
+    <button data-d="1" data-c="${esc(a.c)}" aria-label="Agregar uno">+</button></div>`
+   : `<div class="step"><button class="add" data-d="1" data-c="${esc(a.c)}">Agregar</button></div>`;
+}
+function meta(a){
+  const q=cart[a.c]||0,pl=a.p&&q&&q%a.p===0?` = ${q/a.p} pallet${q/a.p>1?'s':''}`:'';
+  return `<div class="meta">Cód. ${esc(a.c)} · ${esc(a.u)}${a.p?` · Pallet x ${a.p}${pl}`:''}</div>`+
+    (a.p?`<button class="pal" type="button" data-d="${a.p}" data-c="${esc(a.c)}">+1 pallet (${a.p})</button>`:'');
+}
+function renderProd(){
+  const q=norm($('q').value.trim());
+  const list=ART.filter(a=>(rubro==='Todos'||a.r===rubro)&&(!q||norm(a.d+' '+a.c).includes(q)));
+  $('prod').innerHTML=list.length? list.map(a=>`<div class="row${cart[a.c]?' has':''}">${thumb(a)}
+     <div><div class="desc">${esc(a.d)}</div>${meta(a)}</div>${stepper(a)}</div>`).join('')
+   : `<div class="empty">No encontramos artículos con “${esc($('q').value)}”.<br>Podés pedirlo igual en Observaciones.</div>`;
+  $('srcnote').textContent = sample? 'Artículos de ejemplo: se reemplazan por el listado de Mernet.' : `${ART.length} artículos.`;
+}
+function renderCart(){
+  const items=Object.entries(cart).filter(([c,q])=>q>0);
+  $('cart').innerHTML=items.length? items.map(([c,q])=>{const a=byCode(c)||{c,d:c,u:''};
+    return `<div class="row has">${thumb(a)}<div><div class="desc">${esc(a.d)}</div>${meta(a)}</div>${stepper(a)}</div>`}).join('')
+   : `<div class="empty">Todavía no agregaste artículos.</div>`;
+  const n=items.length;
+  $('badge').textContent=n||'';
+  $('sum').innerHTML=n? `<b>${n} artículo${n>1?'s':''}</b>${modo==='envio'?'Envío a domicilio':'Retiro en el local'}` : '<b>Sin artículos</b>Agregá desde el catálogo';
+  $('go').setAttribute('aria-disabled',n?'false':'true');
+}
+function renderHist(){
+  $('hist').innerHTML=hist.length? hist.slice(0,10).map((h,i)=>`<div class="row"><div><div class="desc">${esc(h.f)}</div>
+     <div class="meta">${h.n} artículos · ${esc(h.m)}</div></div><div class="step"><button class="add" data-rep="${i}">Repetir</button></div></div>`).join('')
+   : `<div class="empty">Acá vas a ver tus últimos pedidos.</div>`;
+}
+function setQty(c,q){q=Math.max(0,Math.round(q*100)/100||0);if(q)cart[c]=q;else delete cart[c];store.set('cart',cart);renderProd();renderCart()}
+function setModo(m){modo=m;store.set('modo',m);
+  document.querySelectorAll('#modo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  $('envioBox').style.display=m==='envio'?'':'none';renderCart()}
+function show(v){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));window.scrollTo(0,0)}
+
+function buildMsg(){
+  const d=Object.fromEntries(FIELDS.map(f=>[f,$(f).value.trim()]));
+  const L=['*PEDIDO – Ferretería y Corralón Maggi*','',
+    `*Cliente:* ${d.nom}`+(d.cod?` (N.º ${d.cod})`:''),`*Tel:* ${d.tel}`];
+  if(d.doc)L.push(`*CUIT/DNI:* ${d.doc} – ${d.cond}`);
+  L.push('', modo==='envio'?`*Entrega en:* ${$('dirEnt').value.trim()}${d.loc&&!norm($('dirEnt').value).includes(norm(d.loc))?', '+d.loc:''}`:'*Retira en el local*');
+  const f=$('fecha').value; if(f){const [y,m,dd]=f.split('-');L.push(`*Fecha:* ${dd}/${m}/${y}`+($('franja').value?` – ${$('franja').value}`:''))}
+  else if($('franja').value)L.push(`*Horario:* ${$('franja').value}`);
+  L.push('','*Artículos:*');
+  Object.entries(cart).forEach(([c,q])=>{const a=byCode(c)||{d:c,u:''};const pl=a.p&&q%a.p===0?` (${q/a.p} pallet${q/a.p>1?'s':''})`:'';L.push(`• ${String(q).replace('.',',')} ${a.u}${pl} – ${a.d} [${c}]`)});
+  const o=$('obs').value.trim(); if(o)L.push('',`*Obs.:* ${o}`);
+  return L.join('\n');
+}
+function validate(){
+  const need=['nom','tel'].concat(modo==='envio'?['dirEnt']:[]);let bad=null;
+  need.forEach(id=>{const e=$(id),ok=!!e.value.trim();e.classList.toggle('invalid',!ok);if(!ok&&!bad)bad=id});
+  if(bad){show(bad==='dirEnt'?'ped':'dat');setTimeout(()=>$(bad).focus(),50);toast('Faltan datos para enviar');return false}
+  return true;
+}
+
+// eventos
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;rubro=b.dataset.r;renderChips();renderProd()});
+$('q').addEventListener('input',renderProd);
+for(const id of ['prod','cart']){
+  $(id).addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b)setQty(b.dataset.c,(cart[b.dataset.c]||0)+ +b.dataset.d)});
+  $(id).addEventListener('change',e=>{const i=e.target.closest('input[data-c]');if(i)setQty(i.dataset.c,parseFloat(String(i.value).replace(',','.')))});
+}
+$('modo').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setModo(b.dataset.m)});
+FIELDS.forEach(f=>$(f).addEventListener('input',()=>$(f).classList.remove('invalid')));
+$('dirEnt').addEventListener('input',()=>$('dirEnt').classList.remove('invalid'));
+$('go').addEventListener('click',()=>{
+  if($('go').getAttribute('aria-disabled')==='true')return;
+  if(!validate())return;
+  const m=buildMsg();$('msg').textContent=m;$('wa').href=`https://wa.me/${WA}?text=${encodeURIComponent(m)}`;$('dlg').classList.add('on');
+});
+$('close').addEventListener('click',()=>$('dlg').classList.remove('on'));
+$('dlg').addEventListener('click',e=>{if(e.target.id==='dlg')$('dlg').classList.remove('on')});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('msg').textContent);toast('Texto copiado')}catch(e){toast('No se pudo copiar: seleccioná el texto')}});
+$('wa').addEventListener('click',()=>{
+  const now=new Date();
+  {const u=store.get('sess',{})||{};const d=Object.fromEntries(FIELDS.map(f=>[f,$(f).value.trim()]));
+   registrar({origen:'cliente',por:d.nom,cli:d.nom,cod:d.cod,cuit:d.doc?d.doc+' – '+d.cond:'',tel:d.tel,ret:modo!=='envio',
+     dir:modo==='envio'?$('dirEnt').value.trim()+(d.loc&&!norm($('dirEnt').value).includes(norm(d.loc))?', '+d.loc:''):'',
+     fecha:[$('fecha').value.split('-').reverse().join('/'),$('franja').value].filter(Boolean).join(' – '),obs:$('obs').value.trim(),items:itemsDe(cart)})}
+  hist.unshift({f:now.toLocaleDateString('es-AR')+' '+now.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}),
+    n:Object.keys(cart).length,m:modo==='envio'?'Envío':'Retiro',items:{...cart}});
+  hist=hist.slice(0,10);store.set('hist',hist);
+  cart={};store.set('cart',cart);$('obs').value='';$('fecha').value='';
+  setTimeout(()=>{$('dlg').classList.remove('on');renderProd();renderCart();renderHist();show('cat');toast('¡Pedido listo! Confirmalo en WhatsApp')},400);
+});
+$('hist').addEventListener('click',e=>{const b=e.target.closest('[data-rep]');if(!b)return;
+  cart={...hist[+b.dataset.rep].items};store.set('cart',cart);renderProd();renderCart();toast('Artículos cargados en el pedido')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('dlg').classList.remove('on');$('zoom').classList.remove('on')}});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-img]');if(!t)return;$('zoomImg').src=t.dataset.img;$('zoomImg').alt=t.dataset.alt;$('zoom').classList.add('on')});
+$('zoom').addEventListener('click',()=>$('zoom').classList.remove('on'));
+
+// ---- registro de pedidos en la planilla
+async function api(a,body){
+  if(!API)throw new Error('sin API');
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a,...body})});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||'error');return j;
+}
+function registrar(p){
+  if(!API)return;
+  const q=store.get('cola',[]);q.push({p,k:Date.now()+Math.random()});store.set('cola',q);enviarCola();
+}
+let colaOn=false;
+async function enviarCola(){
+  if(colaOn||!API)return;colaOn=true;
+  try{let q=store.get('cola',[]);
+    while(q.length){await api('nuevo',{p:q[0].p});q.shift();store.set('cola',q)}}
+  catch(e){}finally{colaOn=false}
+}
+const itemsDe=c=>Object.entries(c).map(([k,q])=>{const a=byCode(k)||{d:k,u:''};return {c:k,d:a.d,q,u:a.u}});
+window.addEventListener('online',enviarCola);setTimeout(enviarCola,1500);
+
+// ---- ingreso con N.º de cliente + PIN (datos cifrados en clientes.json)
+const ub=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
+const hex=buf=>[...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const DBS={};
+async function loadDb(f){if(!DBS[f]){const r=await fetch(f,{cache:'no-store'});if(!r.ok)throw new Error('red');DBS[f]=await r.json()}return DBS[f]}
+async function login(num,pin){
+  for(const f of ['clientes.json','equipo.json']){let db;try{db=await loadDb(f)}catch(e){if(f==='clientes.json')throw e;continue}
+    const u=await loginDb(db,num,pin);if(u)return u}
+  return null;
+}
+async function loginDb(db,num,pin){
+  const salt=ub(db.salt),enc=new TextEncoder();
+  const h=hex(await crypto.subtle.digest('SHA-256',new Uint8Array([...salt,...enc.encode(num)])));
+  const u=db.users[h]; if(!u)return null;
+  const base=await crypto.subtle.importKey('raw',enc.encode(num+':'+pin),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:db.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  try{return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(u.iv)},key,ub(u.ct))))}catch(e){return null}
+}
+function applyUser(u){
+  const loc=store.get('local',{});
+  FIELDS.forEach(f=>{$(f).value=(f==='tel'||f==='dir')&&loc[f]?loc[f]:(u[f]||'')});
+  if(![...$('cond').options].some(o=>o.value===u.cond)&&u.cond)$('cond').add(new Option(u.cond));
+  $('cond').value=u.cond||'Consumidor final';
+  $('acNom').textContent=u.nom;$('acCod').textContent=u.rol==='chofer'?'Chofer de reparto':u.rol==='emp'?'Empleado':u.adm?'Usuario administrador':'Cliente N.º '+u.cod;$('admDesp').hidden=!(u.adm||u.rol);
+  if(!$('dirEnt').value.trim())$('dirEnt').value=$('dir').value;
+  $('login').classList.remove('on');$('hdrOut').hidden=false;
+}
+$('lgForm').addEventListener('submit',async e=>{
+  e.preventDefault();const num=$('lgUser').value.trim().toLowerCase().replace(/^0+(?=.)/,''),pin=$('lgPin').value.trim();
+  if(!num||!pin){$('lgMsg').textContent='Completá número de cliente y PIN';return}
+  $('lgBtn').textContent='Verificando…';$('lgBtn').disabled=true;$('lgMsg').textContent='';
+  try{const u=await login(num,pin);
+    if(u){store.set('sess',u);store.set('local',{});$('dirEnt').value='';applyUser(u);$('lgPin').value='';toast('¡Hola, '+u.nom.split(' ')[0]+'!');if(u.rol)openDesp()}
+    else $('lgMsg').textContent='Número de cliente o PIN incorrecto';
+  }catch(err){$('lgMsg').textContent='No se pudo verificar. Revisá tu conexión.'}
+  $('lgBtn').textContent='Ingresar';$('lgBtn').disabled=false;
+});
+$('logout').addEventListener('click',()=>{DIR=null;$('hdrOut').hidden=true;$('fcBusNote').textContent='';store.set('sess',null);store.set('local',{});cart={};store.set('cart',cart);
+  FIELDS.forEach(f=>$(f).value='');$('dirEnt').value='';renderProd();renderCart();show('cat');$('login').classList.add('on')});
+['tel','dir'].forEach(f=>$(f).addEventListener('input',()=>{const l=store.get('local',{});l[f]=$(f).value;store.set('local',l)}));
+
+// carga inicial
+const sess=store.get('sess',null);
+if(sess)applyUser(sess);else $('login').classList.add('on');
+$('dir').addEventListener('change',()=>{if(!$('dirEnt').value.trim())$('dirEnt').value=$('dir').value});
+$('fecha').min=new Date().toISOString().slice(0,10);
+setModo(modo);renderChips();renderProd();renderCart();renderHist();
+
+// ---- Despacho (uso interno): reenviar pedido al chofer
+let drv=store.get('choferes',[]),drvSel=0;
+{const FR={n:'Franco Bustos',t:'236 4374486'};let i=drv.findIndex(d=>String(d.t).replace(/\D/g,'').endsWith('2364374486'));
+ if(i<0){drv.unshift(FR);i=0;store.set('choferes',drv)}drvSel=i;store.set('chofSel',i)}
+const waNum=t=>{let d=String(t).replace(/\D/g,'').replace(/^0/,'');if(d.startsWith('54'))d=d.slice(2);if(!d.startsWith('9'))d='9'+d.replace(/^(\d{2,4})15/,'$1');return '54'+d};
+function renderDrv(){
+  $('drvList').innerHTML=drv.length? drv.map((d,i)=>`<span class="chip" aria-pressed="${i===drvSel}"><button type="button" class="x" style="font-size:16px;color:inherit;font-weight:600" data-sel="${i}">${esc(d.n)}</button><button type="button" class="x" data-del="${i}" aria-label="Quitar ${esc(d.n)}">×</button></span>`).join('')
+    : '<span class="note">Agregá al menos un chofer.</span>';
+  buildDesp();
+}
+function parseOrder(t){
+  const L=String(t).replace(/\*/g,'').split(/\r?\n/).map(x=>x.replace(/^\[[^\]]*\]\s*[^:]*:\s*/,'').trim());
+  const get=k=>{const l=L.find(x=>x.toLowerCase().startsWith(k));return l?l.slice(l.indexOf(':')+1).trim():''};
+  return {cli:get('cliente'),tel:get('tel'),dir:get('entrega en'),ret:L.some(x=>/^retira en el local/i.test(x)),
+    fecha:get('fecha')||get('horario'),obs:get('obs'),items:L.filter(x=>/^[•\-]/.test(x)).map(x=>x.replace(/^[•\-]\s*/,''))};
+}
+let dsModo=store.get('dsModo','cargar'),fc=store.get('fcDraft',{c:{},ret:false});
+const FC=['fcCli','fcTel','fcDir','fcFecha','fcFranja','fcObs'];
+function saveFc(){FC.forEach(f=>fc[f]=$(f).value);store.set('fcDraft',fc)}
+function loadFc(){FC.forEach(f=>$(f).value=fc[f]||'');setFcEnt(!!fc.ret,true)}
+function setFcEnt(r,quiet){fc.ret=r;document.querySelectorAll('#fcEnt button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='retiro')===r));
+  $('fcDirBox').hidden=r;if(!quiet){saveFc();buildDesp()}}
+function setDsModo(m){dsModo=m;store.set('dsModo',m);
+  document.querySelectorAll('#dsModo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  $('dsCargar').hidden=m!=='cargar';$('dsPegar').hidden=m!=='pegar';buildDesp()}
+function fcStep(a,q){return q?`<div class="step"><button data-fd="-1" data-c="${esc(a.c)}" aria-label="Quitar uno">−</button>
+  <input type="number" inputmode="decimal" min="0" step="any" value="${q}" data-fc="${esc(a.c)}" aria-label="Cantidad de ${esc(a.d)}">
+  <button data-fd="1" data-c="${esc(a.c)}" aria-label="Agregar uno">+</button></div>`
+  :`<div class="step"><button class="add" data-fd="1" data-c="${esc(a.c)}">Agregar</button></div>`}
+function fcRow(a){const q=fc.c[a.c]||0;return `<div class="row${q?' has':''}">${thumb(a)}<div><div class="desc">${esc(a.d)}</div><div class="meta">Cód. ${esc(a.c)} · ${esc(a.u)}${a.p?` · Pallet x ${a.p}`:''}</div>${a.p?`<button class="pal" type="button" data-fd="${a.p}" data-c="${esc(a.c)}">+1 pallet (${a.p})</button>`:''}</div>${fcStep(a,q)}</div>`}
+function renderFc(){
+  const q=norm($('fcQ').value.trim());
+  const res=q?ART.filter(a=>norm(a.d+' '+a.c).includes(q)).slice(0,8):[];
+  $('fcRes').hidden=!q;
+  $('fcRes').innerHTML=res.length?res.map(fcRow).join(''):`<div class="empty">Sin resultados. Podés anotarlo en Observaciones.</div>`;
+  const it=Object.keys(fc.c);
+  $('fcItems').innerHTML=it.length?it.map(c=>fcRow(byCode(c)||{c,d:c,u:'',r:''})).join(''):'<div class="empty">Buscá arriba y tocá Agregar.</div>';
+}
+function setFcQty(c,q){q=Math.max(0,Math.round(q*100)/100||0);if(q)fc.c[c]=q;else delete fc.c[c];store.set('fcDraft',fc);renderFc();buildDesp()}
+let DIR=null;
+async function loadDir(){
+  if(DIR)return;const u=store.get('sess',null);if(!u||!u.dk){$('fcBusNote').textContent='Tu usuario no tiene acceso a la lista de clientes: cargá los datos a mano.';return}
+  try{const r=await fetch('directorio.json',{cache:'no-store'});const j=await r.json();
+    const key=await crypto.subtle.importKey('raw',ub(u.dk),'AES-GCM',false,['decrypt']);
+    DIR=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(j.iv)},key,ub(j.ct))))
+      .map(([c,n,d,t,cu,iva])=>({c,n,d,t,cu,iva,k:norm([c,n,d,t,cu,cu.replace(/\D/g,'')].join(' '))}));
+    $('fcBusNote').textContent=DIR.length+' clientes cargados.';renderBus()}
+  catch(e){$('fcBusNote').textContent='No se pudo abrir la lista de clientes. Revisá la conexión.'}
+}
+function renderBus(){
+  const q=norm($('fcBus').value.trim());$('fcBusRes').hidden=!q||!DIR;if(!q||!DIR)return;
+  const w=q.split(/\s+/),res=DIR.filter(c=>w.every(x=>c.k.includes(x))).slice(0,8);
+  $('fcBusRes').innerHTML=res.length?res.map(c=>`<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="desc">${esc(c.n)}</div>
+    <div class="meta">N.º ${esc(c.c)}${c.cu?' · '+esc(c.cu):''}${c.t?' · Tel. '+esc(c.t):''}${c.d?' · '+esc(c.d):''}</div></div>
+    <div class="step"><button class="add" type="button" data-cli="${esc(c.c)}">Elegir</button></div></div>`).join('')
+    :'<div class="empty">No encontré ese cliente. Cargá los datos a mano.</div>';
+}
+function pickCli(c){$('fcCli').value=`${c.n} (N.º ${c.c})`;$('fcTel').value=c.t;$('fcDir').value=c.d;
+  fc.cuit=c.cu?c.cu+(c.iva?' – '+c.iva:''):'';$('fcBus').value='';renderBus();saveFc();buildDesp();toast('Cliente: '+c.n)}
+function formOrder(){
+  const f=$('fcFecha').value,fr=$('fcFranja').value;let fe='';
+  if(f){const [y,m,d]=f.split('-');fe=`${d}/${m}/${y}`+(fr?` – ${fr}`:'')}else fe=fr;
+  return {cuit:fc.cuit||'',cli:$('fcCli').value.trim(),tel:$('fcTel').value.trim(),dir:$('fcDir').value.trim(),ret:!!fc.ret,fecha:fe,obs:$('fcObs').value.trim(),
+    items:Object.entries(fc.c).map(([c,q])=>{const a=byCode(c)||{d:c,u:''};const pl=a.p&&q%a.p===0?` (${q/a.p} pallet${q/a.p>1?'s':''})`:'';return `${String(q).replace('.',',')} ${a.u}${pl} – ${a.d} [${c}]`})};
+}
+function clearFc(){fc={c:{},ret:false};store.set('fcDraft',fc);$('fcQ').value='';loadFc();renderFc()}
+function buildDesp(){
+  const o=dsModo==='pegar'?parseOrder($('dsTxt').value):formOrder(),d=drv[drvSel],ok=!!(o.items.length&&d);
+  $('dsPrev').hidden=!o.items.length;
+  $('dsPrev').innerHTML=`<dl class="kv"><dt>Cliente</dt><dd>${esc(o.cli||'—')}</dd><dt>Teléfono</dt><dd>${esc(o.tel||'—')}</dd>
+    <dt>Entrega</dt><dd>${o.ret?'Retira en el local':esc(o.dir||'—')}</dd><dt>Fecha</dt><dd>${esc(o.fecha||'Sin fecha')}</dd>
+    <dt>Artículos</dt><dd>${o.items.map(esc).join('<br>')}</dd>${o.obs?`<dt>Obs.</dt><dd>${esc(o.obs)}</dd>`:''}</dl>`;
+  const M=['*HOJA DE REPARTO – Maggi*',d?`Chofer: ${d.n}`:'','',`*Cliente:* ${o.cli}`,...(o.cuit?[`*CUIT:* ${o.cuit}`]:[]),`*Tel:* ${o.tel}`];
+  if(o.ret)M.push('*Retira en el local*');else{M.push(`*Dirección:* ${o.dir}`);if(o.dir)M.push(`*Mapa:* https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.dir+', Buenos Aires, Argentina')}`)}
+  if(o.fecha)M.push(`*Fecha:* ${o.fecha}`);
+  M.push('','*Cargar:*',...o.items.map(i=>'• '+i));
+  if(o.obs)M.push('',`*Obs. del cliente:* ${o.obs}`);
+  if($('dsObs').value.trim())M.push('',`*Nota:* ${$('dsObs').value.trim()}`);
+  const txt=M.filter((x,i)=>x!==''||i>1).join('\n');
+  $('dsOut').textContent=txt;
+  $('dsSend').href=ok?`https://wa.me/${waNum(d.t)}?text=${encodeURIComponent(txt)}`:'#';
+  $('dsSend').setAttribute('aria-disabled',ok?'false':'true');
+  $('dsHint').textContent=!drv.length?'Primero agregá un chofer.':dsModo==='pegar'&&!o.items.length&&$('dsTxt').value.trim()?'No encontré artículos en el texto pegado: copiá el mensaje completo del pedido.':dsModo==='cargar'&&!o.items.length?'Agregá al menos un artículo para poder enviar.':'';
+}
+$('drvAdd').addEventListener('click',()=>{const n=$('drvNom').value.trim(),t=$('drvTel').value.trim();
+  if(!n||t.replace(/\D/g,'').length<8){toast('Completá nombre y celular');return}
+  drv.push({n,t});drvSel=drv.length-1;store.set('choferes',drv);store.set('chofSel',drvSel);$('drvNom').value='';$('drvTel').value='';renderDrv()});
+$('drvList').addEventListener('click',e=>{const s=e.target.closest('[data-sel]'),x=e.target.closest('[data-del]');
+  if(s){drvSel=+s.dataset.sel;store.set('chofSel',drvSel);renderDrv()}
+  if(x){drv.splice(+x.dataset.del,1);drvSel=0;store.set('choferes',drv);store.set('chofSel',0);renderDrv()}});
+$('dsTxt').addEventListener('input',buildDesp);$('dsObs').addEventListener('input',buildDesp);
+$('dsCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('dsOut').textContent);toast('Hoja de reparto copiada')}catch(e){toast('No se pudo copiar')}});
+let dsFromId='';
+$('dsSend').addEventListener('click',()=>{if($('dsSend').getAttribute('aria-disabled')==='true')return;
+  const u=store.get('sess',{})||{},d=drv[drvSel]||{};
+  if(dsModo==='cargar'){const o=formOrder();const m=/\(N\.º (\w+)\)$/.exec(o.cli);
+    registrar({origen:'equipo',por:u.nom,cli:o.cli.replace(/\s*\(N\.º \w+\)$/,''),cod:m?m[1]:'',cuit:o.cuit,tel:o.tel,ret:o.ret,dir:o.dir,fecha:o.fecha,
+      obs:[o.obs,$('dsObs').value.trim()].filter(Boolean).join(' · '),chofer:d.n||'',items:itemsDe(fc.c)})}
+  else if(dsFromId&&API){api('marcar',{t:u.tk,id:dsFromId,campo:'chofer',v:d.n||''}).catch(()=>{});dsFromId=''}
+  setTimeout(()=>{toast('Pedido enviado al chofer');$('dsTxt').value='';$('dsObs').value='';if(dsModo==='cargar')clearFc();buildDesp()},600)});
+$('dsModo').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setDsModo(b.dataset.m)});
+$('fcEnt').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setFcEnt(b.dataset.m==='retiro')});
+FC.forEach(f=>$(f).addEventListener('input',()=>{if(f==='fcCli')fc.cuit='';saveFc();buildDesp()}));
+$('fcBus').addEventListener('input',renderBus);
+$('fcBusRes').addEventListener('click',e=>{const b=e.target.closest('[data-cli]');if(b&&DIR)pickCli(DIR.find(c=>c.c===b.dataset.cli))});
+$('fcQ').addEventListener('input',renderFc);
+for(const id of ['fcRes','fcItems']){
+  $(id).addEventListener('click',e=>{const b=e.target.closest('button[data-fd]');if(b)setFcQty(b.dataset.c,(fc.c[b.dataset.c]||0)+ +b.dataset.fd)});
+  $(id).addEventListener('change',e=>{const i=e.target.closest('input[data-fc]');if(i)setFcQty(i.dataset.fc,parseFloat(String(i.value).replace(',','.')))});
+}
+loadFc();
+const isStaff=()=>{const u=store.get('sess',null);return !!(u&&(u.adm||u.rol))};
+function setSub(v){document.querySelectorAll('.sub button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===v));
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));window.scrollTo(0,0);if(v==='lista')cargarLista()}
+let LS=[],lsF='abiertos';
+async function cargarLista(){
+  const u=store.get('sess',null);
+  if(!API){$('lsNote').textContent='El registro de pedidos todavía no está conectado a la planilla.';$('lsList').innerHTML='';return}
+  if(!u||!u.tk){$('lsNote').textContent='Cerrá sesión y volvé a ingresar para ver los pedidos.';return}
+  $('lsNote').textContent='Cargando pedidos…';
+  try{LS=(await api('lista',{t:u.tk,max:300})).pedidos;$('lsNote').textContent='';renderLista()}
+  catch(e){$('lsNote').textContent='No se pudieron traer los pedidos. Revisá la conexión y tocá Actualizar.'}
+}
+function renderLista(){
+  const q=norm($('lsQ').value.trim()),u=store.get('sess',{})||{},chofer=u.rol==='chofer';
+  const L=LS.filter(p=>(lsF==='todos'||(lsF==='abiertos'?p.estado!=='Entregado':p.mernet!=='Sí'))&&(!q||norm([p.id,p.cli,p.cod,p.art,p.dir].join(' ')).includes(q)));
+  $('lsList').innerHTML=L.length?L.map(p=>`<article class="pc"><h4>N.º ${esc(p.id)} · ${esc(p.cli||'Sin nombre')}${p.cod?` <span class="note">(cta. ${esc(p.cod)})</span>`:''}</h4>
+    <div class="meta">${esc(p.f)} · ${esc(p.origen)}${p.por&&p.por!==p.cli?' ('+esc(p.por)+')':''} · ${esc(p.ent)}${p.dir?': '+esc(p.dir):''}${p.fecha?' · Para: '+esc(p.fecha):''}${p.tel?' · Tel. '+esc(p.tel):''}</div>
+    <div class="art">${esc(p.art)}</div>${p.obs?`<div class="meta">Obs.: ${esc(p.obs)}</div>`:''}
+    <div class="tags"><span class="tag ${p.estado==='Entregado'?'ok':'wait'}">${esc(p.estado)}${p.chofer?' · '+esc(p.chofer):''}</span>
+      <span class="tag ${p.mernet==='Sí'?'ok':'wait'}">${p.mernet==='Sí'?'Cargado en Mernet':'Falta cargar en Mernet'}</span>
+      ${p.entregado?`<span class="tag">Entregado ${esc(p.entregado)}${p.recibio?' · recibió '+esc(p.recibio):''}</span>`:''}
+      ${/^https:\/\//.test(p.firma)?`<a class="tag" href="${esc(p.firma)}" target="_blank" rel="noopener">Ver firma</a>`:''}</div>
+    <div class="actions">${chofer?'':`<button class="btn ghost" type="button" data-mer="${esc(p.id)}">${p.mernet==='Sí'?'Desmarcar Mernet':'Marcar cargado en Mernet'}</button>`}
+      ${p.estado!=='Entregado'&&!chofer?`<button class="btn ghost" type="button" data-chof="${esc(p.id)}">Mandar al chofer</button>`:''}
+      ${p.estado!=='Entregado'?`<button class="btn" type="button" data-firma="${esc(p.id)}">Entregar y firmar</button>`:''}</div></article>`).join('')
+    :`<div class="empty">${LS.length?'No hay pedidos con ese filtro.':'Todavía no hay pedidos registrados.'}</div>`;
+}
+$('lsF').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;lsF=b.dataset.f;
+  document.querySelectorAll('#lsF .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));renderLista()});
+$('lsQ').addEventListener('input',renderLista);$('lsR').addEventListener('click',cargarLista);
+document.querySelectorAll('.sub').forEach(x=>x.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setSub(b.dataset.s)}));
+$('lsList').addEventListener('click',async e=>{
+  const u=store.get('sess',{})||{},m=e.target.closest('[data-mer]'),c=e.target.closest('[data-chof]'),f=e.target.closest('[data-firma]');
+  if(m){const p=LS.find(x=>x.id===m.dataset.mer),v=p.mernet!=='Sí';m.disabled=true;
+    try{await api('marcar',{t:u.tk,id:p.id,campo:'mernet',v});p.mernet=v?'Sí':'No';renderLista();toast(v?'Marcado como cargado en Mernet':'Desmarcado')}catch(err){m.disabled=false;toast('No se pudo guardar')}}
+  if(c){const p=LS.find(x=>x.id===c.dataset.chof);
+    const t=[`*Cliente:* ${p.cli}${p.cod?` (N.º ${p.cod})`:''}`,`*Tel:* ${p.tel}`,p.ent==='Envío'?`*Entrega en:* ${p.dir}`:'*Retira en el local*',p.fecha?`*Fecha:* ${p.fecha}`:'','',...p.art.split('\n').map(x=>'• '+x),p.obs?`\n*Obs.:* ${p.obs}`:''].filter((x,i)=>x!==''||i===4).join('\n');
+    $('dsTxt').value=t;setSub('desp');setDsModo('pegar');dsFromId=p.id;toast('Pedido N.º '+p.id+' listo para mandar')}
+  if(f)abrirFirma(f.dataset.firma);
+});
+// firma
+let sgId='',sgDraw=false,sgHas=false;
+const cv=$('sig'),cx=cv.getContext('2d');
+function sgReset(){const r=cv.getBoundingClientRect(),k=window.devicePixelRatio||1;cv.width=r.width*k;cv.height=r.height*k;cx.setTransform(k,0,0,k,0,0);
+  cx.fillStyle='#fff';cx.fillRect(0,0,r.width,r.height);cx.lineWidth=2.4;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#111';sgHas=false}
+function abrirFirma(id){const p=LS.find(x=>x.id===id);sgId=id;$('sgInfo').textContent=`Pedido N.º ${p.id} · ${p.cli}`;$('sgNom').value='';$('sgDlg').classList.add('on');requestAnimationFrame(sgReset)}
+const pt=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+cv.addEventListener('pointerdown',e=>{sgDraw=true;cv.setPointerCapture(e.pointerId);const [x,y]=pt(e);cx.beginPath();cx.moveTo(x,y)});
+cv.addEventListener('pointermove',e=>{if(!sgDraw)return;const [x,y]=pt(e);cx.lineTo(x,y);cx.stroke();sgHas=true});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,()=>sgDraw=false));
+$('sgClr').addEventListener('click',sgReset);$('sgX').addEventListener('click',()=>$('sgDlg').classList.remove('on'));
+$('sgOk').addEventListener('click',async()=>{
+  if(!sgHas){toast('Falta la firma del cliente');return}
+  if(!$('sgNom').value.trim()){$('sgNom').focus();toast('Escribí quién recibió');return}
+  const u=store.get('sess',{})||{},b=$('sgOk');b.disabled=true;b.textContent='Guardando…';
+  try{await api('entrega',{t:u.tk,id:sgId,recibio:$('sgNom').value.trim(),firma:cv.toDataURL('image/png')});
+    $('sgDlg').classList.remove('on');toast('Entrega registrada con firma');cargarLista()}
+  catch(e){toast('No se pudo guardar. Revisá la conexión e intentá de nuevo.')}
+  b.disabled=false;b.textContent='Confirmar entrega';
+});
+function openDesp(){if(!isStaff()){$('lgMsg').textContent='Despacho es solo para el equipo: ingresá con tu usuario interno.';$('login').classList.add('on');return}
+  document.body.classList.add('desp');loadDir();$('login').classList.remove('on');
+  renderFc();setDsModo(dsModo);renderDrv();{const u=store.get('sess',{})||{};setSub(u.rol==='chofer'?'lista':'desp')}try{location.hash='despacho'}catch(e){}}
+function closeDesp(){document.body.classList.remove('desp');try{history.replaceState(null,'',location.pathname)}catch(e){}
+  show('cat');if(!store.get('sess',null))$('login').classList.add('on')}
+$('admDesp').addEventListener('click',openDesp);$('dsExit').addEventListener('click',closeDesp);$('dsLogout').addEventListener('click',()=>{closeDesp();$('logout').click()});
+$('hdrOut').addEventListener('click',()=>{if(document.body.classList.contains('desp'))closeDesp();$('logout').click();toast('Sesión cerrada')});
+window.addEventListener('hashchange',()=>{if(location.hash==='#despacho')openDesp()});
+if(location.hash==='#despacho'||(sess&&sess.rol))openDesp();
+
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+fetch('articulos.json').then(r=>r.ok?r.json():null).then(j=>{
+  if(Array.isArray(j)&&j.length){ART=j.map(a=>({c:String(a.codigo??a.c),d:String(a.descripcion??a.d),r:String(a.rubro??a.r??'Otros'),u:String(a.unidad??a.u??'unidad'),f:a.foto?String(a.foto):'',p:+(a.pallet??a.p)||0}));
+    sample=false;renderChips();renderProd();renderCart();renderFc()}
+}).catch(()=>{});
+}
+</script>
+</body>
+</html>
