@@ -134,6 +134,10 @@ input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
 .sub button[aria-pressed=true]{background:var(--char);color:#fff;border-color:var(--char)}
 .pc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
 .pc h4{margin:0;font:700 20px/1.15 "Barlow Condensed"}
+.gp{display:flex;align-items:center;gap:8px;margin:0 0 12px}.gp span{font-weight:600;color:var(--mut);font-size:15px}.gp button{flex:1;min-height:42px}
+.grp{margin-bottom:10px}.grp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 4px;font:700 20px/1.1 "Barlow Condensed";border-bottom:2px solid var(--y);margin-bottom:10px}
+.grp>summary::-webkit-details-marker{display:none}.grp>summary::before{content:'▸';color:var(--y);transition:.15s}.grp[open]>summary::before{transform:rotate(90deg)}
+.grp>summary .n{margin-left:auto;font:600 14px/1 Barlow;color:var(--mut)}
 .pc .art{white-space:pre-line;font-size:15px;margin:8px 0;border-left:3px solid var(--y);padding-left:10px}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .tag{font:600 13px/1 Barlow;padding:6px 9px;border-radius:20px;background:var(--bg);border:1px solid var(--line)}
@@ -268,6 +272,7 @@ input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
       <button class="chip" data-f="mernet" aria-pressed="false">Falta cargar en Mernet</button>
       <button class="chip" data-f="todos" aria-pressed="false">Todos</button>
     </div>
+    <div class="seg gp" id="lsG" role="group" aria-label="Agrupar pedidos"><span>Agrupar:</span><button type="button" data-g="dia" aria-pressed="true">Por día</button><button type="button" data-g="cli" aria-pressed="false">Por cliente</button></div>
     <div class="search"><input id="lsQ" type="search" placeholder="Buscar cliente, N.º de pedido o artículo…" autocomplete="off"><button class="btn ghost" id="lsR" type="button">Actualizar</button></div>
     <p class="note" id="lsNote"></p>
     <p id="lsBadgeBox" hidden><button class="btn ghost" id="lsBadge" type="button" style="width:100%">Mostrar en el ícono de la app los pedidos nuevos</button></p>
@@ -662,7 +667,12 @@ loadFc();
 const isStaff=()=>{const u=store.get('sess',null);return !!(u&&(u.adm||u.rol))};
 function setSub(v){document.querySelectorAll('.sub button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===v));
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));window.scrollTo(0,0);if(v==='lista')cargarLista()}
-let LS=[],lsF='abiertos';
+let LS=[],lsF='abiertos';let lsG=store.get('lsG','dia');
+function diaDe(f){f=String(f||'');let m=f.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  const d=new Date(f);if(!isNaN(d))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return 'sin fecha'}
+function diaTxt(k){if(k==='sin fecha')return 'Sin fecha';const [y,m,d]=k.split('-').map(Number),f=new Date(y,m-1,d),h=new Date();h.setHours(0,0,0,0);
+  const dif=Math.round((h-f)/864e5),dd=String(d).padStart(2,'0')+'/'+String(m).padStart(2,'0');
+  if(dif===0)return 'Hoy · '+dd;if(dif===1)return 'Ayer · '+dd;const n=f.toLocaleDateString('es-AR',{weekday:'long'});return n[0].toUpperCase()+n.slice(1)+' '+dd+(y!==h.getFullYear()?'/'+y:'')}
 async function cargarLista(){
   const u=store.get('sess',null);
   if(!API){$('lsNote').textContent='El registro de pedidos todavía no está conectado a la planilla.';$('lsList').innerHTML='';return}
@@ -737,7 +747,7 @@ setTimeout(()=>{enviarAcc();pendNote()},2000);
 function renderLista(){badgeBtn();
   const q=norm($('lsQ').value.trim()),u=store.get('sess',{})||{},chofer=u.rol==='chofer';
   const L=LS.filter(p=>(lsF==='todos'||(lsF==='abiertos'?p.estado!=='Entregado':p.mernet!=='Sí'))&&(!q||norm([p.id,p.cli,p.cod,p.art,p.dir].join(' ')).includes(q)));
-  $('lsList').innerHTML=L.length?L.map(p=>`<article class="pc"><h4>N.º ${esc(p.id)} · ${esc(p.cli||'Sin nombre')}${p.cod?` <span class="note">(cta. ${esc(p.cod)})</span>`:''}</h4>
+  const card=p=>`<article class="pc"><h4>N.º ${esc(p.id)} · ${esc(p.cli||'Sin nombre')}${p.cod?` <span class="note">(cta. ${esc(p.cod)})</span>`:''}</h4>
     <div class="meta"><b>Cargó: ${p.origen==='Cliente'?'el cliente desde la app':esc(p.por||'—')}</b></div>
     <div class="meta">${esc(p.f)} · ${esc(p.ent)}${p.dir?': '+esc(p.dir):''}${p.fecha?' · Para: '+esc(p.fecha):''}${p.tel?' · Tel. '+esc(p.tel):''}</div>
     <div class="art">${esc(p.art)}</div>${p.obs?`<div class="meta">Obs.: ${esc(p.obs)}</div>`:''}
@@ -748,9 +758,16 @@ function renderLista(){badgeBtn();
     <div class="actions">${chofer?'':`<button class="btn ghost" type="button" data-mer="${esc(p.id)}">${p.mernet==='Sí'?'Desmarcar Mernet':'Marcar cargado en Mernet'}</button>`}
       ${p.estado!=='Entregado'&&!chofer?`<button class="btn ghost" type="button" data-chof="${esc(p.id)}">Mandar al chofer</button>`:''}
       ${p.estado!=='Entregado'?`<button class="btn" type="button" data-firma="${esc(p.id)}">Entregar y firmar</button>`:''}
-      ${/^https:\/\//.test(p.firma)&&!chofer?`<button class="btn wa" type="button" data-comp="${esc(p.id)}">Compartir remito al cliente</button>`:''}</div></article>`).join('')
+      ${/^https:\/\//.test(p.firma)&&!chofer?`<button class="btn wa" type="button" data-comp="${esc(p.id)}">Compartir remito al cliente</button>`:''}</div></article>`;
+  const G=new Map();
+  for(const p of L){const k=lsG==='cli'?(p.cod?'c'+p.cod:'n'+norm(p.cli||'Sin nombre')):diaDe(p.f);
+    if(!G.has(k))G.set(k,{t:lsG==='cli'?(p.cli||'Sin nombre')+(p.cod?' (cta. '+p.cod+')':''):diaTxt(k),L:[]});G.get(k).L.push(p)}
+  $('lsList').innerHTML=L.length?[...G.values()].map(g=>`<details class="grp"${lsG==='dia'||q||G.size===1?' open':''}><summary>${esc(g.t)}<span class="n">${g.L.length} ${g.L.length===1?'pedido':'pedidos'}</span></summary>${g.L.map(card).join('')}</details>`).join('')
     :`<div class="empty">${LS.length?'No hay pedidos con ese filtro.':'Todavía no hay pedidos registrados.'}</div>`;
 }
+document.querySelectorAll('#lsG button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===lsG));
+$('lsG').addEventListener('click',e=>{const b=e.target.closest('button[data-g]');if(!b)return;lsG=b.dataset.g;store.set('lsG',lsG);
+  document.querySelectorAll('#lsG button').forEach(c=>c.setAttribute('aria-pressed',c===b));renderLista()});
 $('lsF').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;lsF=b.dataset.f;
   document.querySelectorAll('#lsF .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));renderLista()});
 $('lsQ').addEventListener('input',renderLista);$('lsR').addEventListener('click',cargarLista);
