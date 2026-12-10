@@ -5,6 +5,8 @@
 {"codigo": "1009", "descripcion": "ARENA FINA X TONELADA", "rubro": "Áridos", "unidad": "tn", "foto": "fotos/ARE01.jpg"},
 {"codigo": "PIE01", "descripcion": "Piedra partida 6-20", "rubro": "Áridos", "unidad": "tn", "foto": "fotos/PIE01.jpg"},
 {"codigo": "ESC01", "descripcion": "Escombro", "rubro": "Áridos", "unidad": "tn", "foto": "fotos/ESC01.jpg"},
+{"codigo": "ARE30", "descripcion": "BOLSA ARENA X 30 KG", "rubro": "Áridos", "unidad": "bolsa", "foto": "fotos/ARE30.jpg"},
+{"codigo": "PIE30", "descripcion": "BOLSA PIEDRA X 30 KG", "rubro": "Áridos", "unidad": "bolsa", "foto": "fotos/PIE30.jpg"},
 {"codigo": "1000", "descripcion": "LADRILLO HUECO 08X18X33 (198U)", "rubro": "Ladrillos", "unidad": "unidad", "foto": "fotos/LAD08.jpg", "pallet": 198},
 {"codigo": "1001", "descripcion": "LADRILLO HUECO 12X18X33 (144U)", "rubro": "Ladrillos", "unidad": "unidad", "foto": "fotos/LAD12.jpg", "pallet": 144},
 {"codigo": "1002", "descripcion": "LADRILLO HUECO 18X18X33 (90U)", "rubro": "Ladrillos", "unidad": "unidad", "foto": "fotos/LAD18.jpg", "pallet": 90},
