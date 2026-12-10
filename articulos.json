@@ -27,7 +27,7 @@
 {"codigo": "29592", "descripcion": "HIDROFUGO X 20 KG (CERESITA) SINTEPLAST", "rubro": "Hidrófugos", "unidad": "unidad", "foto": "fotos/HID20.jpg"},
 {"codigo": "29593", "descripcion": "HIDROFUGO X 200 KG (CERESITA)", "rubro": "Hidrófugos", "unidad": "unidad"},
 {"codigo": "5555", "descripcion": "PALLET LOMA NEGRA RETORNABLE", "rubro": "Pallets y bolsones", "unidad": "unidad"},
-{"codigo": "5551", "descripcion": "BOLSON RETORNABLE 1 TN (DEVOLUCION 50%)", "rubro": "Pallets y bolsones", "unidad": "unidad"},
-{"codigo": "5552", "descripcion": "BOLSON RETORNABLE 500 KG (DIAS DEVOLUCION 50%)", "rubro": "Pallets y bolsones", "unidad": "unidad"},
+{"codigo": "5551", "descripcion": "BOLSON RETORNABLE 1 TN (DEVOLUCION 50%)", "rubro": "Pallets y bolsones", "unidad": "unidad", "foto": "fotos/ARE01.jpg"},
+{"codigo": "5552", "descripcion": "BOLSON RETORNABLE 500 KG (DIAS DEVOLUCION 50%)", "rubro": "Pallets y bolsones", "unidad": "unidad", "foto": "fotos/ARE01.jpg"},
 {"codigo": "VOL01", "descripcion": "VOLQUETE RETORNABLE", "rubro": "Volquetes", "unidad": "unidad", "foto": "fotos/VOL01.jpg"}
 ]
