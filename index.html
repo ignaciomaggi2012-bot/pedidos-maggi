@@ -781,8 +781,9 @@ $('hdrOut').addEventListener('click',()=>{if(document.body.classList.contains('d
 window.addEventListener('hashchange',()=>{if(location.hash==='#despacho')openDesp()});
 if(location.hash==='#despacho'||(sess&&sess.rol))openDesp();
 
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-fetch('articulos.json').then(r=>r.ok?r.json():null).then(j=>{
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});
+  let _rl=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_rl&&(performance.now()<10000||document.hidden)){_rl=false;location.reload()}});
+fetch('articulos.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{
   if(Array.isArray(j)&&j.length){ART=j.map(a=>({c:String(a.codigo??a.c),d:String(a.descripcion??a.d),r:String(a.rubro??a.r??'Otros'),u:String(a.unidad??a.u??'unidad'),f:a.foto?String(a.foto):'',p:+(a.pallet??a.p)||0}));
     sample=false;renderChips();renderProd();renderCart();renderFc()}
 }).catch(()=>{});
