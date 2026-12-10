@@ -24,7 +24,7 @@
 --mut:light-dark(#62656b,#a3a6ab);--line:light-dark(#e2e0d9,#2e3135);--y:#f74521;--yd:#d93a17;--char:#1d1f22;--ok:#1f8a4c;--bad:#c0392b}
 /* PRUEBA fondo blanco: para volver, borrar data-theme="light" de <html> */
 :root[data-theme=light]{color-scheme:light;--bg:#ffffff}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
 h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -106,6 +106,11 @@ body.desp header nav,body.desp .bar{display:none}body.desp{padding-bottom:24px}
 .drv{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .drv .chip{display:inline-flex;align-items:center;gap:8px}
 .drv .x{border:0;background:none;color:var(--mut);font-size:18px;padding:0 2px;min-height:0}
+.mas{margin:4px 0 14px}.mas>summary{cursor:pointer;list-style:none;color:var(--mut);font-weight:600;padding:8px 0;min-height:40px}.mas>summary::-webkit-details-marker{display:none}.mas[open]>summary{color:var(--ink)}
+.drvBox{margin-bottom:14px}.drv{align-items:center;margin-bottom:6px}.drv .lb{font-weight:600;color:var(--mut);font-size:14px}
+.drv .chip{min-height:34px;padding:4px 10px;font-size:14px}.drv .chip .x{font-size:14px!important}
+.drv .add{border:1.5px dashed var(--line);background:none;border-radius:22px;min-height:34px;padding:4px 12px;font:600 14px/1 Barlow;color:var(--mut)}
+#drvForm .btn{min-height:44px}
 .inl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px}
 @media(max-width:560px){.inl{grid-template-columns:minmax(0,1fr)}}
 .kv{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 10px;font-size:15px;margin:0}
@@ -222,10 +227,9 @@ input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
     <div class="sub" id="subD"><button type="button" data-s="desp" aria-pressed="true">Cargar y enviar</button><button type="button" data-s="lista" aria-pressed="false">Pedidos<span class="badge nb"></span></button></div>
     <h2>Despacho · enviar pedido al chofer</h2>
     <p class="note" style="margin-top:0">Uso interno. Cargá un pedido (mostrador, teléfono) o pegá uno que llegó por WhatsApp, elegí el chofer y enviáselo.</p>
-    <div class="card">
-      <h3 style="margin-top:0">Choferes</h3>
+    <div class="drvBox">
       <div class="drv" id="drvList"></div>
-      <div class="inl"><input id="drvNom" placeholder="Nombre"><input id="drvTel" type="tel" inputmode="tel" placeholder="Celular, ej. 236 4123456"><button class="btn ghost" id="drvAdd" type="button">Agregar</button></div>
+      <div class="inl" id="drvForm" hidden><input id="drvNom" placeholder="Nombre del chofer"><input id="drvTel" type="tel" inputmode="tel" placeholder="Celular, ej. 236 4123456"><button class="btn ghost" id="drvAdd" type="button">Guardar</button></div>
     </div>
     <div class="seg" id="dsModo">
       <button type="button" data-m="cargar" aria-pressed="true">Cargar pedido nuevo</button>
@@ -235,7 +239,8 @@ input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
       <div class="field"><label for="fcBus">Buscar cliente</label><input id="fcBus" type="search" autocomplete="off" placeholder="Nombre, N.º de cuenta, CUIT o teléfono…"></div>
       <div class="list" id="fcBusRes" hidden></div>
       <p class="note" id="fcBusNote" style="margin-top:6px"></p>
-      <div class="grid2">
+      <p class="note" id="fcManual" style="margin-top:0"><button class="link" type="button" id="fcManBtn" style="color:var(--yd);min-height:36px">¿No está en la lista? Cargalo a mano</button></p>
+      <div class="grid2" id="fcCliBox" hidden>
         <div class="field"><label for="fcCli">Cliente</label><input id="fcCli" placeholder="Nombre o razón social"></div>
         <div class="field"><label for="fcTel">Teléfono</label><input id="fcTel" type="tel" inputmode="tel" placeholder="236 ..."></div>
       </div>
@@ -244,24 +249,28 @@ input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
         <button type="button" data-m="retiro" aria-pressed="false">Retira en el local</button>
       </div>
       <div class="field" id="fcDirBox"><label for="fcDir">Dirección de entrega</label><input id="fcDir" placeholder="Calle, número, localidad"></div>
-      <div class="grid2">
-        <div class="field"><label for="fcFecha">Fecha</label><input id="fcFecha" type="date"></div>
-        <div class="field"><label for="fcFranja">Horario</label>
-          <select id="fcFranja"><option value="">Indistinto</option><option>Mañana (8 a 12)</option><option>Tarde (14 a 18)</option></select></div>
-      </div>
       <div class="field"><label for="fcQ">Agregar artículos</label><input id="fcQ" type="search" autocomplete="off" placeholder="Buscar artículo o código…"></div>
       <div class="list" id="fcRes" hidden></div>
       <h3>Artículos del pedido</h3>
       <div class="list" id="fcItems"></div>
-      <div class="field" style="margin-top:12px"><label for="fcObs">Observaciones del cliente</label><input id="fcObs" placeholder="Ej.: descargar en vereda, llamar antes…"></div>
     </div>
     <div class="field" id="dsPegar" hidden><label for="dsTxt">Pedido recibido</label><textarea id="dsTxt" style="min-height:160px" placeholder="Pegá acá el mensaje del pedido…"></textarea></div>
     <div class="card" id="dsPrev" hidden></div>
-    <div class="field"><label for="dsObs">Nota para el chofer</label><input id="dsObs" placeholder="Ej.: cobrar contra entrega, llevar con hidrogrúa…"></div>
+    <details class="mas" id="dsMas"><summary>+ Fecha, horario y notas (opcional)</summary>
+      <div id="fcExtra">
+        <div class="grid2">
+        <div class="field"><label for="fcFecha">Fecha</label><input id="fcFecha" type="date"></div>
+        <div class="field"><label for="fcFranja">Horario</label>
+          <select id="fcFranja"><option value="">Indistinto</option><option>Mañana (8 a 12)</option><option>Tarde (14 a 18)</option></select></div>
+        </div>
+        <div class="field"><label for="fcObs">Observaciones del cliente</label><input id="fcObs" placeholder="Ej.: descargar en vereda, llamar antes…"></div>
+      </div>
+      <div class="field"><label for="dsObs">Nota para el chofer</label><input id="dsObs" placeholder="Ej.: cobrar contra entrega, llevar con hidrogrúa…"></div>
+    </details>
     <div class="actions"><a class="btn wa" id="dsSend" href="#" target="_blank" rel="noopener" aria-disabled="true">Enviar al chofer por WhatsApp</a><button class="btn ghost" id="dsCopy" type="button">Copiar hoja de reparto</button></div>
     <p class="note" id="dsHint"></p>
     <pre id="dsOut" hidden></pre>
-    <p><button class="link" id="dsExit" type="button" style="color:var(--mut)">Salir de despacho</button> <button class="link" id="dsLogout" type="button" style="color:var(--mut)">Cerrar sesión</button></p>
+    <p><button class="link" id="dsExit" type="button" style="color:var(--mut)">Salir de despacho</button></p>
   </section>
 
   <section class="view" id="v-lista">
@@ -559,8 +568,8 @@ let drv=store.get('choferes',[]),drvSel=0;
  if(i<0){drv.unshift(FR);i=0;store.set('choferes',drv)}drvSel=i;store.set('chofSel',i)}
 const waNum=t=>{let d=String(t).replace(/\D/g,'').replace(/^0/,'');if(d.startsWith('54'))d=d.slice(2);if(!d.startsWith('9'))d='9'+d.replace(/^(\d{2,4})15/,'$1');return '54'+d};
 function renderDrv(){
-  $('drvList').innerHTML=drv.length? drv.map((d,i)=>`<span class="chip" aria-pressed="${i===drvSel}"><button type="button" class="x" style="font-size:16px;color:inherit;font-weight:600" data-sel="${i}">${esc(d.n)}</button><button type="button" class="x" data-del="${i}" aria-label="Quitar ${esc(d.n)}">×</button></span>`).join('')
-    : '<span class="note">Agregá al menos un chofer.</span>';
+  $('drvList').innerHTML='<span class="lb">Chofer:</span>'+(drv.length? drv.map((d,i)=>`<span class="chip" aria-pressed="${i===drvSel}"><button type="button" class="x" style="color:inherit;font-weight:600" data-sel="${i}">${esc(d.n)}</button>${drv.length>1?`<button type="button" class="x" data-del="${i}" aria-label="Quitar ${esc(d.n)}">×</button>`:''}</span>`).join('')
+    : '<span class="note">ninguno</span>')+`<button type="button" class="add" id="drvMas">${$('drvForm').hidden?'+ Otro chofer':'Cancelar'}</button>`;
   buildDesp();
 }
 function parseOrder(t){
@@ -572,12 +581,12 @@ function parseOrder(t){
 let dsModo=store.get('dsModo','cargar'),fc=store.get('fcDraft',{c:{},ret:false});
 const FC=['fcCli','fcTel','fcDir','fcFecha','fcFranja','fcObs'];
 function saveFc(){FC.forEach(f=>fc[f]=$(f).value);store.set('fcDraft',fc)}
-function loadFc(){FC.forEach(f=>$(f).value=fc[f]||'');setFcEnt(!!fc.ret,true)}
+function loadFc(){FC.forEach(f=>$(f).value=fc[f]||'');$('fcCliBox').hidden=!(fc.fcCli||fc.fcTel);$('fcManual').hidden=!$('fcCliBox').hidden;if(fc.fcFecha||fc.fcFranja||fc.fcObs)$('dsMas').open=true;setFcEnt(!!fc.ret,true)}
 function setFcEnt(r,quiet){fc.ret=r;document.querySelectorAll('#fcEnt button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='retiro')===r));
   $('fcDirBox').hidden=r;if(!quiet){saveFc();buildDesp()}}
 function setDsModo(m){dsModo=m;store.set('dsModo',m);
   document.querySelectorAll('#dsModo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
-  $('dsCargar').hidden=m!=='cargar';$('dsPegar').hidden=m!=='pegar';buildDesp()}
+  $('dsCargar').hidden=m!=='cargar';$('fcExtra').hidden=m!=='cargar';$('dsPegar').hidden=m!=='pegar';buildDesp()}
 function fcStep(a,q){return q?`<div class="step"><button data-fd="-1" data-c="${esc(a.c)}" aria-label="Quitar uno">−</button>
   <input type="number" inputmode="decimal" min="0" step="any" value="${q}" data-fc="${esc(a.c)}" aria-label="Cantidad de ${esc(a.d)}">
   <button data-fd="1" data-c="${esc(a.c)}" aria-label="Agregar uno">+</button></div>`
@@ -610,7 +619,7 @@ function renderBus(){
     <div class="step"><button class="add" type="button" data-cli="${esc(c.c)}">Elegir</button></div></div>`).join('')
     :'<div class="empty">No encontré ese cliente. Cargá los datos a mano.</div>';
 }
-function pickCli(c){$('fcCli').value=`${c.n} (N.º ${c.c})`;$('fcTel').value=c.t;$('fcDir').value=c.d;
+function pickCli(c){$('fcCliBox').hidden=false;$('fcManual').hidden=true;$('fcCli').value=`${c.n} (N.º ${c.c})`;$('fcTel').value=c.t;$('fcDir').value=c.d;
   fc.cuit=c.cu?c.cu+(c.iva?' – '+c.iva:''):'';$('fcBus').value='';renderBus();saveFc();buildDesp();toast('Cliente: '+c.n)}
 function formOrder(){
   const f=$('fcFecha').value,fr=$('fcFranja').value;let fe='';
@@ -639,10 +648,12 @@ function buildDesp(){
 }
 $('drvAdd').addEventListener('click',()=>{const n=$('drvNom').value.trim(),t=$('drvTel').value.trim();
   if(!n||t.replace(/\D/g,'').length<8){toast('Completá nombre y celular');return}
-  drv.push({n,t});drvSel=drv.length-1;store.set('choferes',drv);store.set('chofSel',drvSel);$('drvNom').value='';$('drvTel').value='';renderDrv()});
+  drv.push({n,t});drvSel=drv.length-1;store.set('choferes',drv);store.set('chofSel',drvSel);$('drvNom').value='';$('drvTel').value='';$('drvForm').hidden=true;renderDrv()});
 $('drvList').addEventListener('click',e=>{const s=e.target.closest('[data-sel]'),x=e.target.closest('[data-del]');
+  if(e.target.id==='drvMas'){$('drvForm').hidden=!$('drvForm').hidden;renderDrv();if(!$('drvForm').hidden)$('drvNom').focus();return}
   if(s){drvSel=+s.dataset.sel;store.set('chofSel',drvSel);renderDrv()}
   if(x){drv.splice(+x.dataset.del,1);drvSel=0;store.set('choferes',drv);store.set('chofSel',0);renderDrv()}});
+$('fcManBtn').addEventListener('click',()=>{$('fcCliBox').hidden=false;$('fcManual').hidden=true;$('fcCli').focus()});
 $('dsTxt').addEventListener('input',buildDesp);$('dsObs').addEventListener('input',buildDesp);
 $('dsCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('dsOut').textContent);toast('Hoja de reparto copiada')}catch(e){toast('No se pudo copiar')}});
 let dsFromId='';
@@ -817,7 +828,7 @@ function openDesp(){if(!isStaff()){$('lgMsg').textContent='Despacho es solo para
   renderFc();setDsModo(dsModo);renderDrv();{const u=store.get('sess',{})||{};setSub(u.rol==='chofer'?'lista':'desp')}try{location.hash='despacho'}catch(e){}}
 function closeDesp(){document.body.classList.remove('desp');try{history.replaceState(null,'',location.pathname)}catch(e){}
   show('cat');if(!store.get('sess',null))$('login').classList.add('on')}
-$('admDesp').addEventListener('click',openDesp);$('dsExit').addEventListener('click',closeDesp);$('dsLogout').addEventListener('click',()=>{closeDesp();$('logout').click()});
+$('admDesp').addEventListener('click',openDesp);$('dsExit').addEventListener('click',closeDesp);
 $('hdrOut').addEventListener('click',()=>{if(document.body.classList.contains('desp'))closeDesp();$('logout').click();toast('Sesión cerrada')});
 window.addEventListener('hashchange',()=>{if(location.hash==='#despacho')openDesp()});
 if(location.hash==='#despacho'||(sess&&sess.rol))openDesp();
