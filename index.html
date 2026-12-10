@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -22,7 +22,8 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#f4f3ef,#141517);--card:light-dark(#ffffff,#1f2124);--ink:light-dark(#1d1f22,#f1f0ec);
 --mut:light-dark(#62656b,#a3a6ab);--line:light-dark(#e2e0d9,#2e3135);--y:#f74521;--yd:#d93a17;--char:#1d1f22;--ok:#1f8a4c;--bad:#c0392b}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* PRUEBA fondo blanco: para volver, borrar data-theme="light" de <html> */
+:root[data-theme=light]{color-scheme:light;--bg:#ffffff}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
 h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em}
@@ -121,6 +122,8 @@ body.desp header nav,body.desp .bar{display:none}body.desp{padding-bottom:24px}
 .lg .btn{width:100%}
 .lg .msg{color:#ff8a70;text-align:center;min-height:22px;font-size:15px}
 .lg a{color:#fff}
+/* PRUEBA fondo blanco (ingreso) */
+:root[data-theme=light] #login{background:#fff;color:var(--ink)}:root[data-theme=light] .lg p{color:var(--mut)}:root[data-theme=light] .lg label{color:var(--ink)}:root[data-theme=light] .lg input{background:#fff;border-color:#cfccc4;color:var(--ink)}:root[data-theme=light] .lg a{color:var(--ink)}:root[data-theme=light] .lg .msg{color:var(--bad)}
 .acct{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .acct b{font:700 20px/1.1 "Barlow Condensed";display:block}
 input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
