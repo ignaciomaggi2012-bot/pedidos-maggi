@@ -139,6 +139,17 @@ input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
 .tag{font:600 13px/1 Barlow;padding:6px 9px;border-radius:20px;background:var(--bg);border:1px solid var(--line)}
 .tag.ok{background:#1f8a4c;color:#fff;border-color:#1f8a4c}.tag.wait{background:#fff0eb;color:#b8330f;border-color:#f7b9a6}
 .pc .actions .btn{min-height:44px;font-size:17px}
+/* inicio: burbuja al abrir la app */
+#inicio{align-items:center;padding:20px;z-index:15}
+.ini{background:var(--card);border-radius:20px;padding:24px 20px 18px;width:100%;max-width:420px;box-shadow:0 12px 40px rgba(0,0,0,.3);text-align:center}
+.ini img{width:120px;display:block;margin:0 auto 6px}
+.ini h2{margin:0 0 2px;font-size:26px}.ini p{margin:0 0 16px;color:var(--mut);font-size:15px}
+.ini .op{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;border-radius:14px;padding:16px;margin-bottom:12px;min-height:72px;font:700 22px/1.1 "Barlow Condensed";background:var(--y);color:#fff;position:relative}
+.ini .op.b{background:var(--char);color:#fff}
+.ini .op i{font-style:normal;font-size:28px;flex:none;width:36px;text-align:center}
+.ini .op small{display:block;font:500 14px/1.2 Barlow;opacity:.85;margin-top:3px}
+.ini .op .badge{position:absolute;top:10px;right:12px}
+.ini .x{background:none;border:0;color:var(--mut);font-size:15px;min-height:40px;text-decoration:underline}
 #sig{width:100%;height:220px;background:#fff;border:2px dashed var(--line);border-radius:12px;touch-action:none;display:block}
 .pal{margin-top:6px;border:1.5px solid var(--y);background:transparent;color:var(--y);border-radius:8px;padding:6px 10px;min-height:36px;font:700 14px/1 Barlow}
 </style>
@@ -298,6 +309,16 @@ input[readonly],select:disabled{background:var(--bg);color:var(--mut);opacity:1}
       <button class="btn ghost" id="close">Volver</button>
     </div>
     <p class="note">Si WhatsApp no abre, copiá el texto y mandalo al 236-4649090.</p>
+  </div>
+</div>
+<div class="dlg" id="inicio" role="dialog" aria-modal="true" aria-labelledby="iniT">
+  <div class="ini">
+    <img src="logo.png" alt="">
+    <h2 id="iniT">¿Qué querés hacer?</h2>
+    <p id="iniHola"></p>
+    <button class="op" id="iniNuevo" type="button"><i aria-hidden="true">＋</i><span>Crear nuevo pedido<small>Elegí los artículos y mandalo</small></span></button>
+    <button class="op b" id="iniVer" type="button"><i aria-hidden="true">☰</i><span>Ver pedidos realizados<small>Estado, entregas y remitos</small></span><span class="badge nb"></span></button>
+    <button class="x" id="iniX" type="button">Cerrar</button>
   </div>
 </div>
 <div class="dlg" id="sgDlg" role="dialog" aria-modal="true" aria-labelledby="sgT">
@@ -511,7 +532,7 @@ $('lgForm').addEventListener('submit',async e=>{
   if(!num||!pin){$('lgMsg').textContent='Completá número de cliente y PIN';return}
   $('lgBtn').textContent='Verificando…';$('lgBtn').disabled=true;$('lgMsg').textContent='';
   try{const u=await login(num,pin);
-    if(u){store.set('sess',u);store.set('local',{});$('dirEnt').value='';applyUser(u);$('lgPin').value='';toast('¡Hola, '+u.nom.split(' ')[0]+'!');if(u.rol)openDesp()}
+    if(u){store.set('sess',u);store.set('local',{});$('dirEnt').value='';applyUser(u);$('lgPin').value='';toast('¡Hola, '+u.nom.split(' ')[0]+'!');if(u.rol)openDesp();abrirInicio()}
     else $('lgMsg').textContent='Número de cliente o PIN incorrecto';
   }catch(err){$('lgMsg').textContent='No se pudo verificar. Revisá tu conexión.'}
   $('lgBtn').textContent='Ingresar';$('lgBtn').disabled=false;
@@ -783,6 +804,17 @@ $('admDesp').addEventListener('click',openDesp);$('dsExit').addEventListener('cl
 $('hdrOut').addEventListener('click',()=>{if(document.body.classList.contains('desp'))closeDesp();$('logout').click();toast('Sesión cerrada')});
 window.addEventListener('hashchange',()=>{if(location.hash==='#despacho')openDesp()});
 if(location.hash==='#despacho'||(sess&&sess.rol))openDesp();
+// burbuja de inicio: cada vez que se abre la app
+function abrirInicio(){const u=store.get('sess',null);if(!u)return;
+  const staff=!!(u.adm||u.rol);$('iniHola').textContent='Hola, '+String(u.nom||'').split(' ')[0]+(staff?' · equipo Maggi':'');
+  $('iniVer').querySelector('small').textContent=staff?'Estado, entregas, firmas y remitos':'Tus pedidos enviados';
+  $('inicio').classList.add('on');setTimeout(()=>$('iniNuevo').focus(),50)}
+const cerrarInicio=()=>$('inicio').classList.remove('on');
+$('iniX').addEventListener('click',cerrarInicio);
+$('inicio').addEventListener('click',e=>{if(e.target.id==='inicio')cerrarInicio()});
+$('iniNuevo').addEventListener('click',()=>{cerrarInicio();if(isStaff()){openDesp();setSub('desp')}else show('cat')});
+$('iniVer').addEventListener('click',()=>{cerrarInicio();if(isStaff()){openDesp();setSub('lista')}else{show('ped');setTimeout(()=>$('hist').scrollIntoView({block:'start'}),50)}});
+if(sess)abrirInicio();
 
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{});
   let _rl=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(_rl&&(performance.now()<10000||document.hidden)){_rl=false;location.reload()}});
